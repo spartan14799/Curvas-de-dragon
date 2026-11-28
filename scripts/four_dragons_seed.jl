@@ -218,15 +218,44 @@ function punto_medio_arista(e)
 end
 
 # ==============================================================================
-# DIAGNÓSTICO DE TESELADO (stubs — se implementan en Tasks 5-6)
+# MARCADO DE COLISIONES (--colisiones)
 # ==============================================================================
-# Marcadores de posición para que el graficado base (Task 3) sea ejecutable.
-# Se reemplazan por la implementación real en las tareas siguientes.
 
+"""
+    marcar_colisiones!(p, dragones; color=COLOR_COLISION) -> (n_vertices, n_aristas)
+
+Marca sobre el gráfico `p` los puntos de colisión del conjunto de los 4 dragones:
+  - Vértices visitados ≥2 veces (autointersecciones y puntos compartidos).
+  - Punto medio de cada arista unitaria recorrida ≥2 veces (tramos superpuestos).
+
+Devuelve cuántos vértices y cuántas aristas en colisión se marcaron.
+"""
 function marcar_colisiones!(p, dragones; color = COLOR_COLISION)
-    msg_aviso("--colisiones aún no implementado (pendiente Task 5); se ignora.")
-    return p
+    cv = contar_vertices(dragones)
+    ce = contar_aristas(dragones)
+
+    # Vértices repetidos (conteo ≥ 2).
+    vert = [v for (v, c) in cv if c >= 2]
+    # Aristas superpuestas (conteo ≥ 2): se marcan en su punto medio.
+    aristas = [punto_medio_arista(e) for (e, c) in ce if c >= 2]
+
+    if !isempty(vert)
+        scatter!(p, [v[1] for v in vert], [v[2] for v in vert];
+                 color = color, markersize = 6, markerstrokewidth = 0,
+                 markershape = :circle, label = "")
+    end
+    if !isempty(aristas)
+        scatter!(p, [a[1] for a in aristas], [a[2] for a in aristas];
+                 color = color, markersize = 5, markerstrokewidth = 0,
+                 markershape = :diamond, label = "")
+    end
+
+    return (length(vert), length(aristas))
 end
+
+# ==============================================================================
+# DIAGNÓSTICO DE TESELADO (stub — se implementa en Task 6)
+# ==============================================================================
 
 function graficar_heatmap!(p, dragones; grosor = 5.0)
     msg_aviso("--heatmap aún no implementado (pendiente Task 6); se usa un trazo plano.")
@@ -341,10 +370,11 @@ function graficar_4_dragones_seed(
         end
     end
 
-    # Marcado de colisiones (Task 5). Color de alto contraste si hay heatmap.
+    # Marcado de colisiones. Color de alto contraste si hay heatmap.
     if colisiones
         color_marca = heatmap ? COLOR_COLISION_HEAT : COLOR_COLISION
-        marcar_colisiones!(p, dragones; color = color_marca)
+        n_vert, n_aristas = marcar_colisiones!(p, dragones; color = color_marca)
+        msg_info("Colisiones marcadas: $n_vert vértices repetidos, $n_aristas aristas superpuestas.")
     end
 
     con_ejes && scatter!(p, [0], [0], color = :black, markersize = 5,
