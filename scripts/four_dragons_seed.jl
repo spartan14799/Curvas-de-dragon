@@ -154,7 +154,71 @@ function generar_dragones(seed::AbstractString, iteraciones::Int; metodo::Int = 
 end
 
 # ==============================================================================
-# DIAGNÓSTICO DE TESELADO (stubs — se implementan en Tasks 4-6)
+# DIAGNÓSTICO DE TESELADO: CANONICALIZACIÓN Y CONTEO
+# ==============================================================================
+# Las curvas son poligonales sobre la retícula entera (cada paso avanza una
+# unidad). Para detectar colisiones y contar pasadas se canonicalizan vértices
+# y aristas a coordenadas enteras, evitando el ruido numérico de cis().
+
+# Un vértice del plano complejo -> par de enteros (redondeo a la retícula).
+canonizar_vertice(z::Complex)::Tuple{Int,Int} =
+    (round(Int, real(z)), round(Int, imag(z)))
+
+# Una arista (par de vértices) -> par ORDENADO de vértices enteros, de modo que
+# ida y vuelta sobre el mismo tramo se cuenten como la misma arista.
+function canonizar_arista(a::Complex, b::Complex)
+    va = canonizar_vertice(a)
+    vb = canonizar_vertice(b)
+    return va <= vb ? (va, vb) : (vb, va)
+end
+
+"""
+    contar_vertices(dragones) -> Dict{Tuple{Int,Int},Int}
+
+Cuenta cuántas veces el conjunto de los 4 dragones visita cada vértice entero.
+Cada curva se recorre por sus puntos; los extremos compartidos entre segmentos
+de una misma curva se cuentan una sola vez por curva.
+"""
+function contar_vertices(dragones)
+    conteo = Dict{Tuple{Int,Int},Int}()
+    for pts in dragones
+        vistos = Set{Tuple{Int,Int}}()
+        for z in pts
+            v = canonizar_vertice(z)
+            if !(v in vistos)
+                push!(vistos, v)
+                conteo[v] = get(conteo, v, 0) + 1
+            end
+        end
+    end
+    return conteo
+end
+
+"""
+    contar_aristas(dragones) -> Dict{Tuple,Int}
+
+Cuenta cuántas veces el conjunto de los 4 dragones recorre cada arista unitaria
+de la retícula (clave: par ordenado de vértices enteros).
+"""
+function contar_aristas(dragones)
+    conteo = Dict{Tuple{Tuple{Int,Int},Tuple{Int,Int}},Int}()
+    for pts in dragones
+        for i in 1:(length(pts) - 1)
+            e = canonizar_arista(pts[i], pts[i + 1])
+            conteo[e] = get(conteo, e, 0) + 1
+        end
+    end
+    return conteo
+end
+
+# Punto medio (en coordenadas de ploteo) de una arista canónica.
+function punto_medio_arista(e)
+    (va, vb) = e
+    return ((va[1] + vb[1]) / 2, (va[2] + vb[2]) / 2)
+end
+
+# ==============================================================================
+# DIAGNÓSTICO DE TESELADO (stubs — se implementan en Tasks 5-6)
 # ==============================================================================
 # Marcadores de posición para que el graficado base (Task 3) sea ejecutable.
 # Se reemplazan por la implementación real en las tareas siguientes.
@@ -396,4 +460,8 @@ function main()
     )
 end
 
-main()
+# Ejecuta main() solo cuando el archivo se invoca como script principal
+# (no cuando se hace `include` desde otro archivo, p. ej. pruebas).
+if abspath(PROGRAM_FILE) == @__FILE__
+    main()
+end
