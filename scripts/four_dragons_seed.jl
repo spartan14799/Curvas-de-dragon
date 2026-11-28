@@ -67,6 +67,93 @@ lineas_paletas() = [linea_catalogo(k, PALETAS[k][1], PALETAS[k][2])
                     for k in sort(collect(keys(PALETAS)))]
 
 # ==============================================================================
+# LÓGICA DE GENERACIÓN (reutilizada de seed_dragon_curve.jl)
+# ==============================================================================
+# Scripts autocontenidos: se copia la lógica en lugar de importarla, para
+# mantener la convención del repo (cada script solo depende de terminal_ui.jl).
+
+function inverse_sequence(s::AbstractString)
+    trans = Dict('D' => 'U', 'U' => 'D')
+    return String([trans[c] for c in reverse(uppercase(s))])
+end
+
+# --- Definición 1: recurrencia directa  S_{n+1} = S_n * S_1 * \bar{(S_n)^R} ---
+function generate_word_direct(seed::AbstractString, iterations::Int)
+    s1 = uppercase(seed)
+    sn = s1
+    for _ in 2:iterations
+        sn_bar = inverse_sequence(sn)
+        sn = sn * s1 * sn_bar
+    end
+    return sn
+end
+
+# --- Definición 2: producto de plegado (intercalado por caracteres) ---
+function folding_product(s::AbstractString, t::AbstractString)
+    s_upper = uppercase(s)
+    t_upper = uppercase(t)
+    s_bar = inverse_sequence(s_upper)
+    len_t = length(t_upper)
+    chars_t = collect(t_upper)
+
+    buf = IOBuffer()
+    for i in 1:len_t
+        block = isodd(i) ? s_upper : s_bar
+        print(buf, block)
+        print(buf, chars_t[i])
+    end
+    print(buf, isodd(len_t + 1) ? s_upper : s_bar)
+
+    return String(take!(buf))
+end
+
+function generate_word_folding(seed::AbstractString, iterations::Int)
+    word = uppercase(seed)
+    for _ in 2:iterations
+        word = folding_product(word, uppercase(seed))
+    end
+    return word
+end
+
+# --- Conversión de la palabra a coordenadas en el plano complejo ---
+function word_to_points(word::AbstractString)
+    turns = [c == 'D' ? π/2 : -π/2 for c in uppercase(word)]
+    all_turns = vcat(0.0, turns)
+
+    points = ComplexF64[0.0 + 0.0im]
+    current_angle = 0.0
+
+    for α in all_turns
+        current_angle += α
+        push!(points, last(points) + cis(current_angle))
+    end
+    return points
+end
+
+# Muestra solo el inicio de palabras muy largas para no inundar la terminal.
+resumen_palabra(w::AbstractString; max::Int = 64) =
+    length(w) <= max ? w : string(first(w, max), "… (+", length(w) - max, " más)")
+
+# Las 4 rotaciones del mosaico: 1, i, -1, -i.
+const ROTACIONES = ComplexF64[1.0 + 0.0im, 0.0 + 1.0im, -1.0 + 0.0im, 0.0 - 1.0im]
+
+"""
+    generar_dragones(seed, iteraciones; metodo=1) -> (word, pts_base, dragones)
+
+Genera la palabra del dragón para la semilla dada (método 1 = recurrencia
+directa, método 2 = producto de plegado), la convierte en la curva base
+`pts_base` (vector de `ComplexF64`) y devuelve además `dragones`: un vector con
+las 4 curvas rotadas por `ROTACIONES` (1, i, -1, -i).
+"""
+function generar_dragones(seed::AbstractString, iteraciones::Int; metodo::Int = 1)
+    word = metodo == 1 ? generate_word_direct(seed, iteraciones) :
+                         generate_word_folding(seed, iteraciones)
+    pts_base = word_to_points(word)
+    dragones = [pts_base .* rot for rot in ROTACIONES]
+    return word, pts_base, dragones
+end
+
+# ==============================================================================
 # AYUDA
 # ==============================================================================
 
