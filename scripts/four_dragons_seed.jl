@@ -463,7 +463,8 @@ function ayuda()
             "julia --project=. scripts/four_dragons_seed.jl -s D -i 6 -m 1 -p 7",
             "julia --project=. scripts/four_dragons_seed.jl -s UUDD -i 6 -m 2 -x true",
             "julia --project=. scripts/four_dragons_seed.jl -s UDU -i 7 -k true",
-            "julia --project=. scripts/four_dragons_seed.jl D 6 1 7 true 5.0   # modo posicional",
+            "# posicional: <semilla> [iter] [metodo] [paleta] [ejes] [grosor] [colisiones] [heatmap]",
+            "julia --project=. scripts/four_dragons_seed.jl DD 4 1 7 true 5.0 true false",
         ],
     )
 end
@@ -484,12 +485,33 @@ function main()
     banner("Teselado del plano: 4 dragones por semilla")
 
     if isempty(ARGS)
-        # MODO INTERACTIVO (se completa en la Task 7)
+        # MODO INTERACTIVO
         msg_info("Modo interactivo (usa --help para ver las opciones por terminal)")
         println()
         seed = leer_texto("Semilla en {D, U} (ej: D, UUDD, UDU)", seed)
         iter = a_entero(leer_texto("Número de iteraciones", string(iter)), "iteraciones")
-        metodo = a_entero(leer_texto("Método: 1 (directa) / 2 (plegado)", string(metodo)), "método")
+
+        seccion("Definición formal de la curva")
+        println("  ", linea_catalogo(1, "Recurrencia directa:  S_{n+1} = S_n · S₁ · S̄_n^R", String[]))
+        println("  ", linea_catalogo(2, "Producto de plegado:  intercala S_n y S̄_n^R con cada letra de S₁", String[]))
+        println()
+        metodo = a_entero(leer_texto("Método (1/2)", string(metodo)), "método")
+
+        colisiones = leer_si_no("¿Marcar colisiones / autointersecciones?"; defecto = false)
+        heatmap = leer_si_no("¿Colorear por nº de pasadas (heatmap)? Anula la paleta"; defecto = false)
+
+        # La paleta solo se pregunta cuando el heatmap no la anula.
+        if heatmap
+            msg_info("Heatmap activo: la paleta se omite (coloración por nº de pasadas).")
+        else
+            seccion("Paletas de color")
+            foreach(l -> println("  ", l), lineas_paletas())
+            println()
+            id_paleta = a_entero(leer_texto("Paleta (1-7)", string(id_paleta)), "paleta")
+        end
+
+        con_ejes = leer_si_no("¿Mostrar ejes y cuadrícula?")
+        grosor = a_real(leer_texto("Grosor de la línea", string(grosor)), "grosor")
 
     elseif any(a -> startswith(a, "-"), ARGS)
         # MODO BANDERAS

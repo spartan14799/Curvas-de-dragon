@@ -51,6 +51,7 @@ Curvas-de-dragon-ALTENCOA11-2026/
 │   ├── basic-dragon/            #   ← dragon_curve.jl
 │   ├── self-similar-dragon/     #   ← folding_dragon_curve.jl
 │   ├── four-dragons/            #   ← four_dragons.jl
+│   ├── four-dragons-seed/       #   ← four_dragons_seed.jl
 │   └── seed-curves/             #   ← seed_dragon_curve.jl
 │       ├── first_definition/    #       método 1 (recurrencia directa)
 │       └── second_definition/   #       método 2 (producto de plegado)
@@ -61,7 +62,8 @@ Curvas-de-dragon-ALTENCOA11-2026/
 │   ├── dragon_curve.jl          # Curva con gradiente de color
 │   ├── folding_dragon_curve.jl  # Autosemejanza D = f₁(D) ∪ f₂(D)
 │   ├── seed_dragon_curve.jl     # Curva a partir de una semilla
-│   └── four_dragons.jl          # Teselado con 4 dragones
+│   ├── four_dragons.jl          # Teselado con 4 dragones
+│   └── four_dragons_seed.jl     # Teselado con 4 dragones por semilla (+ diagnóstico)
 ├── Project.toml
 ├── Manifest.toml
 └── README.md
@@ -167,6 +169,60 @@ julia --project=. scripts/four_dragons.jl 8 false 7   # modo posicional
 Paletas: `1`–`4` monocromáticas (azul profundo, teal, índigo, pizarra) · `5` y `6`
 bicromáticas (azul/naranja, marino/ámbar) · `7` cuadricromática azul y naranja.
 
+### `four_dragons_seed.jl` — teselado por semilla con diagnóstico
+
+Genera 4 copias de un dragón rotadas por `1, i, −1, −i`, pero la curva base se
+construye a partir de una **semilla** arbitraria en `{D, U}` (reutilizando los dos
+métodos de `seed_dragon_curve.jl`). Sirve para estudiar si una semilla **tesela el
+plano** o no: incluye el marcado de colisiones (autointersecciones) y un mapa de
+calor por número de pasadas. Con la semilla por defecto `D` reproduce el dragón
+clásico de `four_dragons.jl`. Sin argumentos entra en **modo interactivo**.
+
+| Opción | Descripción | Defecto |
+|---|---|---|
+| `-s`, `--seed <palabra>` | Semilla en `{D, U}` (ej: `D`, `UUDD`, `UDU`) | `D` |
+| `-i`, `--iter <int>` | Iteraciones | `6` |
+| `-m`, `--metodo <1\|2>` | `1` = recurrencia directa · `2` = producto de plegado | `1` |
+| `-x`, `--colisiones <bool>` | Marcar puntos de colisión / autointersección | `false` |
+| `-k`, `--heatmap <bool>` | Colorear por nº de pasadas (**anula** `--paleta`) | `false` |
+| `-p`, `--paleta <1-7>` | Paleta de colores (ignorada con `--heatmap`) | `1` |
+| `-e`, `--ejes <bool>` | Mostrar ejes y cuadrícula | `true` |
+| `-g`, `--grosor <float>` | Grosor de la línea | `5.0` |
+| `-o`, `--out <ruta>` | Archivo de salida | `assets/four-dragons-seed/...` |
+
+```bash
+# Dragón clásico de referencia (semilla D)
+julia --project=. scripts/four_dragons_seed.jl -s D -i 6
+
+# Otra semilla con el producto de plegado
+julia --project=. scripts/four_dragons_seed.jl -s UUDD -i 6 -m 2
+
+# Marcar colisiones (vértices repetidos y aristas superpuestas)
+julia --project=. scripts/four_dragons_seed.jl -s DD -i 4 -m 1 -x true
+
+# Mapa de calor por nº de pasadas (anula la paleta)
+julia --project=. scripts/four_dragons_seed.jl -s DD -i 4 -m 1 -k true
+
+# Heatmap + colisiones (marcadores de alto contraste sobre el heatmap)
+julia --project=. scripts/four_dragons_seed.jl -s DD -i 4 -m 1 -k true -x true
+
+# Modo posicional: <semilla> [iter] [metodo] [paleta] [ejes] [grosor] [colisiones] [heatmap]
+julia --project=. scripts/four_dragons_seed.jl DD 4 1 7 true 5.0 true false
+```
+
+**Diagnóstico de teselado.** Las curvas son poligonales sobre la retícula entera
+(cada paso avanza una unidad), así que las colisiones se detectan a nivel de
+aristas y vértices, no por intersección geométrica:
+
+- `--colisiones true` marca con **círculos** los vértices visitados ≥2 veces por
+  el conjunto de los 4 dragones y con **diamantes** el punto medio de cada arista
+  unitaria recorrida ≥2 veces. Una semilla que tesela limpio comparte vértices
+  pero no solapa aristas; las aristas superpuestas señalan que no tesela bien.
+- `--heatmap true` cuenta cuántas veces se recorre cada arista y la colorea con un
+  gradiente (a mayor conteo, color más intenso), con una barra «Nº de pasadas».
+  Anula `--paleta`; si se combina con `--colisiones`, los marcadores usan un color
+  de alto contraste para que se vean sobre el mapa de calor.
+
 ## Dónde se guardan los datos
 
 El proyecto no usa bases de datos ni archivos de entrada: **todo lo que se genera
@@ -179,8 +235,11 @@ son imágenes PNG**, que se guardan en `assets/`.
 | `four_dragons.jl` | `assets/four-dragons/` | `mosaico_4dragones_i<iter>_p<paleta>[_sinejes].png` |
 | `seed_dragon_curve.jl` (método 1) | `assets/seed-curves/first_definition/` | `curva_dragon_<SEMILLA>_i<iter>_p<color>[_sinejes].png` |
 | `seed_dragon_curve.jl` (método 2) | `assets/seed-curves/second_definition/` | `curva_dragon_<SEMILLA>_i<iter>_p<color>[_sinejes].png` |
+| `four_dragons_seed.jl` | `assets/four-dragons-seed/` | `mosaico_4dragones_seed_<SEMILLA>_i<iter>_m<metodo>[_heatmap\|_p<paleta>][_colisiones][_sinejes].png` |
 
 - El sufijo `_sinejes` aparece cuando se usa `--ejes false`.
+- En `four_dragons_seed.jl`, el segmento de color es `_heatmap` con `--heatmap true`
+  y `_p<paleta>` en caso contrario; el sufijo `_colisiones` se añade con `--colisiones true`.
 - Con `--out <ruta>` puedes guardar la imagen en otro lugar.
 
 ## Galería de ejemplos
@@ -226,6 +285,35 @@ son imágenes PNG**, que se guardan en `assets/`.
       <img src="assets/seed-curves/first_definition/curva_dragon_DDU_i6_p7.png" width="320" alt="Dragón con semilla DDU"><br>
       <b>Semilla DDU</b><br>
       <sub><code>scripts/seed_dragon_curve.jl -s DDU -i 6 -p 7</code></sub>
+    </td>
+  </tr>
+</table>
+
+### Teselado por semilla y diagnóstico de teselado
+
+<table>
+  <tr>
+    <td align="center">
+      <img src="assets/four-dragons-seed/mosaico_4dragones_seed_D_i6_m1_p1.png" width="320" alt="4 dragones con semilla D"><br>
+      <b>Semilla D (dragón clásico)</b><br>
+      <sub><code>scripts/four_dragons_seed.jl -s D -i 6</code></sub>
+    </td>
+    <td align="center">
+      <img src="assets/four-dragons-seed/mosaico_4dragones_seed_DD_i4_m1_p1_colisiones.png" width="320" alt="Colisiones marcadas en la semilla DD"><br>
+      <b>Colisiones (semilla DD)</b><br>
+      <sub><code>scripts/four_dragons_seed.jl -s DD -i 4 -x true</code></sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="assets/four-dragons-seed/mosaico_4dragones_seed_DD_i4_m1_heatmap.png" width="320" alt="Mapa de calor por nº de pasadas"><br>
+      <b>Heatmap (semilla DD)</b><br>
+      <sub><code>scripts/four_dragons_seed.jl -s DD -i 4 -k true</code></sub>
+    </td>
+    <td align="center">
+      <img src="assets/four-dragons-seed/mosaico_4dragones_seed_DD_i4_m1_heatmap_colisiones.png" width="320" alt="Heatmap con colisiones marcadas"><br>
+      <b>Heatmap + colisiones</b><br>
+      <sub><code>scripts/four_dragons_seed.jl -s DD -i 4 -k true -x true</code></sub>
     </td>
   </tr>
 </table>
