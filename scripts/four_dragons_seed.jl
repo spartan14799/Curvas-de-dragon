@@ -154,6 +154,146 @@ function generar_dragones(seed::AbstractString, iteraciones::Int; metodo::Int = 
 end
 
 # ==============================================================================
+# DIAGNÓSTICO DE TESELADO (stubs — se implementan en Tasks 4-6)
+# ==============================================================================
+# Marcadores de posición para que el graficado base (Task 3) sea ejecutable.
+# Se reemplazan por la implementación real en las tareas siguientes.
+
+function marcar_colisiones!(p, dragones; color = COLOR_COLISION)
+    msg_aviso("--colisiones aún no implementado (pendiente Task 5); se ignora.")
+    return p
+end
+
+function graficar_heatmap!(p, dragones; grosor = 5.0)
+    msg_aviso("--heatmap aún no implementado (pendiente Task 6); se usa un trazo plano.")
+    for pts_rot in dragones
+        plot!(p, real.(pts_rot), imag.(pts_rot), color = :gray, linewidth = grosor)
+    end
+    return p
+end
+
+# ==============================================================================
+# CONSTRUCCIÓN DEL NOMBRE DE SALIDA
+# ==============================================================================
+# Patrón corto + sufijos:
+#   mosaico_4dragones_seed_<SEMILLA>_i<iter>_m<metodo>[_heatmap|_p<paleta>][_colisiones][_sinejes].png
+# Con heatmap activo el segmento de paleta se sustituye por "_heatmap".
+
+function nombre_salida(seed, iteraciones, metodo, id_paleta, con_ejes, colisiones, heatmap)
+    color_seg = heatmap ? "heatmap" : "p$(id_paleta)"
+    sufijo_col = colisiones ? "_colisiones" : ""
+    sufijo_ejes = con_ejes ? "" : "_sinejes"
+    return "mosaico_4dragones_seed_$(uppercase(seed))_i$(iteraciones)_m$(metodo)_$(color_seg)$(sufijo_col)$(sufijo_ejes).png"
+end
+
+# ==============================================================================
+# GRAFICACIÓN DEL MOSAICO
+# ==============================================================================
+
+"""
+    graficar_4_dragones_seed(seed, iteraciones; metodo=1, id_paleta=1,
+        con_ejes=true, grosor=5.0, colisiones=false, heatmap=false,
+        archivo_salida="")
+
+Genera el mosaico de 4 dragones (1, i, -1, -i) a partir de la semilla dada y lo
+guarda como PNG. Devuelve la ruta del archivo.
+
+- `heatmap=true` colorea por nº de pasadas y anula la paleta (Task 6).
+- `colisiones=true` marca vértices/aristas repetidos (Task 5).
+"""
+function graficar_4_dragones_seed(
+        seed::AbstractString,
+        iteraciones::Int;
+        metodo::Int = 1,
+        id_paleta::Int = 1,
+        con_ejes::Bool = true,
+        grosor::Real = 5.0,
+        colisiones::Bool = false,
+        heatmap::Bool = false,
+        archivo_salida::String = ""
+    )
+    t0 = time()
+
+    id_valido = haskey(PALETAS, id_paleta) ? id_paleta : 1
+    (!heatmap && id_valido != id_paleta) &&
+        msg_aviso("La paleta $id_paleta no existe; se usa la paleta $id_valido.")
+    nombre_paleta, colores_elegidos = PALETAS[id_valido]
+
+    nombre_metodo = metodo == 1 ? "Recurrencia directa" : "Producto de plegado"
+
+    if isempty(archivo_salida)
+        archivo_salida = ruta_assets("four-dragons-seed",
+            nombre_salida(seed, iteraciones, metodo, id_valido, con_ejes, colisiones, heatmap))
+    else
+        mkpath(dirname(abspath(archivo_salida)))
+    end
+
+    seccion("Parámetros")
+    parametros(
+        "Semilla (S₁)" => uppercase(seed),
+        "Iteraciones"  => iteraciones,
+        "Método"       => "[$metodo] $nombre_metodo",
+        "Paleta"       => heatmap ? "(anulada por heatmap)" : "[$id_valido] $nombre_paleta",
+        "Colisiones"   => colisiones ? "Sí" : "No",
+        "Heatmap"      => heatmap ? "Sí" : "No",
+        "Ejes"         => con_ejes ? "Sí" : "No",
+        "Grosor"       => grosor,
+    )
+
+    seccion("Generación")
+    paso(1, 3, "Generando la palabra del dragón (semilla $(uppercase(seed)))")
+    word, pts_base, dragones = generar_dragones(seed, iteraciones; metodo = metodo)
+    msg_info("Longitud de la palabra: $(length(word)) giros")
+    msg_info("Palabra: $(resumen_palabra(word))")
+
+    paso(2, 3, "Trazando las 4 rotaciones (1, i, -1, -i)")
+    p = plot(
+        aspect_ratio = :equal,
+        framestyle = con_ejes ? :zerolines : :none,
+        xlabel = con_ejes ? "Re(z)" : "",
+        ylabel = con_ejes ? "Im(z)" : "",
+        guidefont = font(18, "DejaVu Serif", :black),
+        tickfont = font(14, "DejaVu Serif", :black),
+        ticklinewidth = con_ejes ? 2.0 : 0.0,
+        grid = con_ejes,
+        gridalpha = 0.25,
+        gridstyle = :dash,
+        gridlinewidth = 1.0,
+        ticks = con_ejes,
+        legend = false,
+        size = (1200, 1200),
+        dpi = 300,
+        background_color = :white
+    )
+
+    if heatmap
+        # Ruta de coloración por nº de pasadas (Task 6).
+        graficar_heatmap!(p, dragones; grosor = grosor)
+    else
+        # Ruta de coloración por dragón (paleta).
+        for (k, pts_rot) in enumerate(dragones)
+            plot!(p, real.(pts_rot), imag.(pts_rot),
+                  color = colores_elegidos[k], linewidth = grosor)
+        end
+    end
+
+    # Marcado de colisiones (Task 5). Color de alto contraste si hay heatmap.
+    if colisiones
+        color_marca = heatmap ? COLOR_COLISION_HEAT : COLOR_COLISION
+        marcar_colisiones!(p, dragones; color = color_marca)
+    end
+
+    con_ejes && scatter!(p, [0], [0], color = :black, markersize = 5,
+                         markerstrokewidth = 0, label = "")
+
+    paso(3, 3, "Guardando la imagen")
+    savefig(p, archivo_salida)
+
+    msg_resultado(archivo_salida; segundos = time() - t0)
+    return archivo_salida
+end
+
+# ==============================================================================
 # AYUDA
 # ==============================================================================
 
@@ -195,8 +335,65 @@ function main()
         return
     end
 
+    seed, iter, metodo, id_paleta = "D", 6, 1, 1
+    colisiones, heatmap, con_ejes, grosor, salida = false, false, true, 5.0, ""
+
     banner("Teselado del plano: 4 dragones por semilla")
-    msg_info("Esqueleto inicial (Task 1): generación y graficado pendientes.")
+
+    if isempty(ARGS)
+        # MODO INTERACTIVO (se completa en la Task 7)
+        msg_info("Modo interactivo (usa --help para ver las opciones por terminal)")
+        println()
+        seed = leer_texto("Semilla en {D, U} (ej: D, UUDD, UDU)", seed)
+        iter = a_entero(leer_texto("Número de iteraciones", string(iter)), "iteraciones")
+        metodo = a_entero(leer_texto("Método: 1 (directa) / 2 (plegado)", string(metodo)), "método")
+
+    elseif any(a -> startswith(a, "-"), ARGS)
+        # MODO BANDERAS
+        v = parsear_banderas(ARGS, ALIAS)
+        haskey(v, :seed)       && (seed = v[:seed])
+        haskey(v, :iter)       && (iter = a_entero(v[:iter], "--iter"))
+        haskey(v, :metodo)     && (metodo = a_entero(v[:metodo], "--metodo"))
+        haskey(v, :colisiones) && (colisiones = parsear_bool(v[:colisiones]))
+        haskey(v, :heatmap)    && (heatmap = parsear_bool(v[:heatmap]))
+        haskey(v, :paleta)     && (id_paleta = a_entero(v[:paleta], "--paleta"))
+        haskey(v, :ejes)       && (con_ejes = parsear_bool(v[:ejes]))
+        haskey(v, :grosor)     && (grosor = a_real(v[:grosor], "--grosor"))
+        haskey(v, :out)        && (salida = v[:out])
+
+    else
+        # MODO POSICIONAL: <semilla> [iter] [metodo] [paleta] [ejes] [grosor] [colisiones] [heatmap]
+        length(ARGS) >= 1 && (seed = ARGS[1])
+        length(ARGS) >= 2 && (iter = a_entero(ARGS[2], "iteraciones"))
+        length(ARGS) >= 3 && (metodo = a_entero(ARGS[3], "método"))
+        length(ARGS) >= 4 && (id_paleta = a_entero(ARGS[4], "paleta"))
+        length(ARGS) >= 5 && (con_ejes = parsear_bool(ARGS[5]))
+        length(ARGS) >= 6 && (grosor = a_real(ARGS[6], "grosor"))
+        length(ARGS) >= 7 && (colisiones = parsear_bool(ARGS[7]))
+        length(ARGS) >= 8 && (heatmap = parsear_bool(ARGS[8]))
+    end
+
+    # --- Validaciones ---
+    (isempty(seed) || !all(c -> c in ('D', 'U'), uppercase(seed))) &&
+        salir_con_error("La semilla debe ser una palabra no vacía formada solo por D y U (recibido: '$seed').")
+    iter < 1 && salir_con_error("Las iteraciones deben ser ≥ 1.")
+    metodo in (1, 2) || salir_con_error("El método debe ser 1 (directa) o 2 (plegado).")
+
+    # Heatmap anula la paleta (aviso si se pasó -p explícitamente junto con -k).
+    if heatmap && any(a -> a in ("-p", "--paleta"), ARGS)
+        msg_aviso("--heatmap activo: se ignora la paleta (--paleta).")
+    end
+
+    graficar_4_dragones_seed(
+        seed, iter;
+        metodo = metodo,
+        id_paleta = id_paleta,
+        con_ejes = con_ejes,
+        grosor = grosor,
+        colisiones = colisiones,
+        heatmap = heatmap,
+        archivo_salida = salida
+    )
 end
 
 main()
