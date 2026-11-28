@@ -254,15 +254,63 @@ function marcar_colisiones!(p, dragones; color = COLOR_COLISION)
 end
 
 # ==============================================================================
-# DIAGNÓSTICO DE TESELADO (stub — se implementa en Task 6)
+# MAPA DE CALOR POR Nº DE PASADAS (--heatmap)
 # ==============================================================================
 
+# Color del gradiente tipo "mapa de calor" para un nivel de conteo `c`
+# dentro del rango 1..`cmax`. A mayor conteo, color más intenso/cálido.
+function color_heatmap(c::Int, cmax::Int)
+    cmax <= 1 && return cgrad(:thermal)[1.0]
+    t = (c - 1) / (cmax - 1)          # 0 (una pasada) .. 1 (máximo de pasadas)
+    return cgrad(:thermal)[t]
+end
+
+"""
+    graficar_heatmap!(p, dragones; grosor=5.0) -> cmax
+
+Dibuja las aristas de los 4 dragones coloreadas por nº de pasadas (mapa de
+calor). Agrupa las aristas por su conteo y traza una sola serie por nivel
+(eficiente), con `NaN` separando segmentos. Devuelve el conteo máximo `cmax`.
+"""
 function graficar_heatmap!(p, dragones; grosor = 5.0)
-    msg_aviso("--heatmap aún no implementado (pendiente Task 6); se usa un trazo plano.")
-    for pts_rot in dragones
-        plot!(p, real.(pts_rot), imag.(pts_rot), color = :gray, linewidth = grosor)
+    ce = contar_aristas(dragones)
+    isempty(ce) && return 0
+    cmax = maximum(values(ce))
+
+    # Agrupa las aristas por nivel de conteo.
+    niveles = Dict{Int,Vector{Tuple{Tuple{Int,Int},Tuple{Int,Int}}}}()
+    for (e, c) in ce
+        push!(get!(niveles, c, eltype(values(niveles))()), e)
     end
-    return p
+
+    # Dibuja los niveles de menor a mayor para que los tramos más transitados
+    # (color más intenso) queden por encima.
+    for c in sort(collect(keys(niveles)))
+        aristas = niveles[c]
+        xs = Float64[]
+        ys = Float64[]
+        for (va, vb) in aristas
+            push!(xs, va[1], vb[1], NaN)
+            push!(ys, va[2], vb[2], NaN)
+        end
+        plot!(p, xs, ys;
+              color = color_heatmap(c, cmax), linewidth = grosor,
+              label = "", colorbar = false)
+    end
+
+    # Barra de color de referencia (nº de pasadas) mediante una serie-guía
+    # invisible con marker_z sobre el rango real de conteos. Solo tiene sentido
+    # cuando hay más de un nivel (cmax ≥ 2); con cmax = 1 la curva tesela limpio
+    # (todas las aristas se recorren una sola vez) y la barra sería degenerada.
+    if cmax >= 2
+        scatter!(p, [NaN], [NaN];
+                 marker_z = [1], clims = (1, cmax),
+                 markersize = 0, markerstrokewidth = 0,
+                 color = cgrad(:thermal), colorbar = true,
+                 colorbar_title = "Nº de pasadas", label = "")
+    end
+
+    return cmax
 end
 
 # ==============================================================================
@@ -360,8 +408,9 @@ function graficar_4_dragones_seed(
     )
 
     if heatmap
-        # Ruta de coloración por nº de pasadas (Task 6).
-        graficar_heatmap!(p, dragones; grosor = grosor)
+        # Ruta de coloración por nº de pasadas (anula la paleta).
+        cmax = graficar_heatmap!(p, dragones; grosor = grosor)
+        msg_info("Heatmap: nº máximo de pasadas por una misma arista = $cmax")
     else
         # Ruta de coloración por dragón (paleta).
         for (k, pts_rot) in enumerate(dragones)
