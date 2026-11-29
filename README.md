@@ -1,8 +1,6 @@
-# Curvas del Dragón · ALTENCOA 11 (2026)
+# Curvas del Dragón
 
-Repositorio de la ponencia **«Curvas del Dragón»**, presentada en ALTENCOA 11 (2026).
-
-> Nota: el repositorio está en desarrollo.
+> Repositorio creado para la de la presentacion del poster **«Curvas del Dragón»**, presentada en ALTENCOA 11 (2026).
 
 ## Índice
 
