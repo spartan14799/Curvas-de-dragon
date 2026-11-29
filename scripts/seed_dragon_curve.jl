@@ -6,6 +6,9 @@
 #   Método 1 (Recurrencia directa):  S_{n+1} = S_n · S₁ · S̄_n^R
 #   Método 2 (Producto de plegado):  intercala S_n y S̄_n^R con cada letra de S₁
 #
+# La lógica (palabras, puntos) vive en el paquete DragonCurve (src/Engine.jl);
+# aquí solo queda la CLI y el ploteo.
+#
 # Uso:     julia --project=. scripts/seed_dragon_curve.jl [OPCIONES]
 # Ayuda:   julia --project=. scripts/seed_dragon_curve.jl --help
 # Salida:  assets/seed-curves/{first_definition,second_definition}/
@@ -13,28 +16,13 @@
 # ==============================================================================
 
 using Plots
-
-include(joinpath(@__DIR__, "terminal_ui.jl"))
-using .TerminalUI
+using DragonCurve
 
 gr()
 
 # ==============================================================================
-# CATÁLOGO DE COLORES
+# CATÁLOGO DE COLORES (centralizado en Themes.SOLIDOS)
 # ==============================================================================
-
-const PALETAS = Dict(
-    1 => ("Azul Rey",              "#1d4ed8"),
-    2 => ("Azul Noche / Oscuro",   "#0f172a"),
-    3 => ("Azul Océano",           "#0284c7"),
-    4 => ("Naranja Intenso",       "#ea580c"),
-    5 => ("Naranja Ámbar / Dorado", "#d97706"),
-    6 => ("Verde Teal / Turquesa", "#0f766e"),
-    7 => ("Índigo / Violeta",      "#4f46e5"),
-    8 => ("Gris Pizarra",          "#334155"),
-)
-
-const FUENTE_POSTER = "Palatino-Roman"
 
 const ALIAS = Dict(
     "--seed" => :seed,     "-s" => :seed,
@@ -46,74 +34,7 @@ const ALIAS = Dict(
     "--out" => :out,       "-o" => :out,
 )
 
-lineas_paletas() = [linea_catalogo(k, PALETAS[k][1], [PALETAS[k][2]])
-                    for k in sort(collect(keys(PALETAS)))]
-
-# ==============================================================================
-# LÓGICA DE TRANSFORMACIÓN DE SECUENCIAS
-# ==============================================================================
-
-function inverse_sequence(s::AbstractString)
-    trans = Dict('D' => 'U', 'U' => 'D')
-    return String([trans[c] for c in reverse(uppercase(s))])
-end
-
-# --- Definición 1: recurrencia directa  S_{n+1} = S_n * S_1 * \bar{(S_n)^R} ---
-function generate_word_direct(seed::AbstractString, iterations::Int)
-    s1 = uppercase(seed)
-    sn = s1
-    for _ in 2:iterations
-        sn_bar = inverse_sequence(sn)
-        sn = sn * s1 * sn_bar
-    end
-    return sn
-end
-
-# --- Definición 2: producto de plegado (intercalado por caracteres) ---
-function folding_product(s::AbstractString, t::AbstractString)
-    s_upper = uppercase(s)
-    t_upper = uppercase(t)
-    s_bar = inverse_sequence(s_upper)
-    len_t = length(t_upper)
-    chars_t = collect(t_upper)
-
-    buf = IOBuffer()
-    for i in 1:len_t
-        block = isodd(i) ? s_upper : s_bar
-        print(buf, block)
-        print(buf, chars_t[i])
-    end
-    print(buf, isodd(len_t + 1) ? s_upper : s_bar)
-
-    return String(take!(buf))
-end
-
-function generate_word_folding(seed::AbstractString, iterations::Int)
-    word = uppercase(seed)
-    for _ in 2:iterations
-        word = folding_product(word, uppercase(seed))
-    end
-    return word
-end
-
-# --- Conversión de la palabra a coordenadas en el plano complejo ---
-function word_to_points(word::AbstractString)
-    turns = [c == 'D' ? π/2 : -π/2 for c in uppercase(word)]
-    all_turns = vcat(0.0, turns)
-
-    points = ComplexF64[0.0 + 0.0im]
-    current_angle = 0.0
-
-    for α in all_turns
-        current_angle += α
-        push!(points, last(points) + cis(current_angle))
-    end
-    return points
-end
-
-# Muestra solo el inicio de palabras muy largas para no inundar la terminal.
-resumen_palabra(w::AbstractString; max::Int = 64) =
-    length(w) <= max ? w : string(first(w, max), "… (+", length(w) - max, " más)")
+lineas_paletas() = lineas_solidos(linea_catalogo)
 
 # ==============================================================================
 # GENERACIÓN DE IMAGEN Y EXPORTACIÓN
@@ -137,10 +58,10 @@ function graficar_curva_unica_semilla(
     )
     t0 = time()
 
-    id_valido = haskey(PALETAS, id_paleta) ? id_paleta : 1
+    id_valido = haskey(SOLIDOS, id_paleta) ? id_paleta : 1
     id_valido != id_paleta &&
         msg_aviso("El color $id_paleta no existe; se usa el color $id_valido.")
-    nombre_color, color_elegido = PALETAS[id_valido]
+    nombre_color, color_elegido = SOLIDOS[id_valido]
 
     nombre_metodo = metodo == 1 ? "Recurrencia directa" : "Producto de plegado"
     carpeta_metodo = metodo == 1 ? "first_definition" : "second_definition"
@@ -161,13 +82,12 @@ function graficar_curva_unica_semilla(
         "Color"       => "[$id_valido] $nombre_color ($color_elegido)",
         "Grosor"      => grosor,
         "Ejes"        => con_ejes ? "Sí" : "No",
-        "Fuente"      => FUENTE_POSTER,
+        "Fuente"      => FUENTE,
     )
 
     seccion("Generación")
     paso(1, 3, "Generando la palabra del dragón")
-    word = metodo == 1 ? generate_word_direct(seed, iteraciones) :
-                         generate_word_folding(seed, iteraciones)
+    word = generar_palabra(seed, iteraciones; metodo = metodo)
     msg_info("Longitud: $(length(word)) giros")
     msg_info("Palabra:  $(resumen_palabra(word))")
 
@@ -177,33 +97,10 @@ function graficar_curva_unica_semilla(
     ys = imag.(pts)
 
     paso(3, 3, "Dibujando y guardando la imagen")
-    p = plot(
-        xs, ys,
-        color = color_elegido,
-        linewidth = grosor,
-        aspect_ratio = :equal,
-        fontfamily = FUENTE_POSTER,
+    p = lienzo_base(; con_ejes = con_ejes)
+    plot!(p, xs, ys, color = color_elegido, linewidth = grosor)
 
-        # --- Con / sin ejes ---
-        framestyle = con_ejes ? :zerolines : :none,
-        xlabel = con_ejes ? "Re(z)" : "",
-        ylabel = con_ejes ? "Im(z)" : "",
-        guidefont = font(18, FUENTE_POSTER, :black),
-        tickfont = font(14, FUENTE_POSTER, :black),
-        ticklinewidth = con_ejes ? 2.0 : 0.0,
-        grid = con_ejes,
-        gridalpha = 0.25,
-        gridstyle = :dash,
-        gridlinewidth = 1.0,
-        ticks = con_ejes,
-
-        legend = false,
-        size = (1200, 1200),
-        dpi = 300,
-        background_color = :white
-    )
-
-    con_ejes && scatter!(p, [0], [0], color = :black, markersize = 4, markerstrokewidth = 0)
+    marcar_origen!(p; con_ejes = con_ejes, markersize = 4)
 
     # --- Etiqueta de la semilla (siempre visible) ---
     min_x, max_x = minimum(xs), maximum(xs)
@@ -216,7 +113,7 @@ function graficar_curva_unica_semilla(
     # Margen vertical extra para el texto inferior
     ylims!(p, min_y - 0.12 * dy, max_y + 0.05 * dy)
     annotate!(p, mid_x, min_y - 0.06 * dy,
-              text("Semilla: $(uppercase(seed))", font(18, FUENTE_POSTER, :black)))
+              text("Semilla: $(uppercase(seed))", font(18, FUENTE, :black)))
 
     savefig(p, archivo_salida)
 
@@ -326,4 +223,7 @@ function main()
     )
 end
 
-main()
+# Ejecuta main() solo cuando el archivo se invoca como script principal.
+if abspath(PROGRAM_FILE) == @__FILE__
+    main()
+end

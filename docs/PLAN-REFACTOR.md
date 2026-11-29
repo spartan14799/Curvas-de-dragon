@@ -61,54 +61,70 @@ Curvas-de-dragon-ALTENCOA11-2026/
 - [x] **Task 2 — Diagnóstico de teselado y rotaciones en `Engine`.**
   `ROTACIONES`, `generar_dragones`, canonicalización, `contar_vertices`,
   `contar_aristas`, `punto_medio_arista` + tests.
-- [ ] **Task 3 — Mover `terminal_ui.jl` a `src/TerminalUI.jl`.**
+- [x] **Task 3 — Mover `terminal_ui.jl` a `src/TerminalUI.jl`.**
   Reexportar desde `DragonCurve`; actualizar los 5 scripts a `using DragonCurve`.
   Cuidar que `RAIZ` apunte a la raíz del repo desde la nueva ubicación.
-- [ ] **Task 4 — `Themes.jl` con fuente segura.**
+- [x] **Task 4 — `Themes.jl` con fuente segura.**
   `SOLIDOS` (8, de `seed_dragon_curve.jl`), `MOSAICO` (7, hoy duplicadas en
   `four_dragons.jl` y `four_dragons_seed.jl`), `GRADIENTES` (8, de
   `dragon_curve.jl`), `FUENTE = "Computer Modern"`, `COLOR_COLISION(_HEAT)`,
   defaults de plot. Copiar los hex exactos.
-- [ ] **Task 5 — `Plotting.jl`.**
+- [x] **Task 5 — `Plotting.jl`.**
   `lienzo_base(; con_ejes, tam, ...)` y `marcar_origen!(p; con_ejes)`.
-- [ ] **Task 6 — Migrar `seed_dragon_curve.jl`** (solo CLI + llamada al paquete;
+- [x] **Task 6 — Migrar `seed_dragon_curve.jl`** (solo CLI + llamada al paquete;
   usa `Themes.SOLIDOS`). Estandarizar guard `if abspath(PROGRAM_FILE) == @__FILE__`.
-- [ ] **Task 7 — Migrar `four_dragons_seed.jl` y `four_dragons.jl`**
+- [x] **Task 7 — Migrar `four_dragons_seed.jl` y `four_dragons.jl`**
   (usar `generar_dragones`, diagnóstico del motor, `Themes.MOSAICO`, `Plotting`).
   Verificar que semilla `D` en `four_dragons_seed.jl` reproduce `four_dragons.jl`.
-- [ ] **Task 8 — Migrar `dragon_curve.jl` y `folding_dragon_curve.jl`**
+- [x] **Task 8 — Migrar `dragon_curve.jl` y `folding_dragon_curve.jl`**
   (`Themes.GRADIENTES`, `Plotting`, motor; aplicar `FUENTE` y el guard estándar).
-- [ ] **Task 9 — `Makefile`** con targets por script + `install`/`test`/galería/`help`.
-- [ ] **Task 10 — Actualizar `README.md` y limpieza final.**
+- [x] **Task 9 — `Makefile`** con targets por script + `install`/`test`/galería/`help`.
+- [x] **Task 10 — Actualizar `README.md` y limpieza final.**
   Estructura del repo, uso con `make`, estándar de terminal (`using DragonCurve`),
   nota de la fuente. Verificar cero `include(.../terminal_ui.jl)` y cero
   `const PALETAS` en `scripts/`.
 
 ## Estado actual
 
-- Task 1 y Task 2: **código escrito** (`src/Engine.jl`, `src/DragonCurve.jl`,
-  `test/runtests.jl`, `Project.toml` ampliado). Los scripts existentes siguen
-  intactos: hasta aquí solo se añadieron archivos y se amplió `Project.toml`.
-- **`Manifest.toml` arreglado**: el pin obsoleto `Qt6Base_jll v6.10.2+1` (que ya no
-  existe en el registro) se actualizó a `v6.10.2+2` vía `Pkg.update()`. Era un
-  problema preexistente del repo; salió a la luz al re-resolver tras añadir `Test`.
-- **Pendiente de verificación**: `Pkg.test()` quedó sin confirmarse en verde porque
-  la primera corrida precompila Plots (varios minutos) y la terminal integrada se
-  traba con procesos largos. La precompilación avanzó sin errores hasta GR/Plots.
+**Refactorización completa.** Todas las tareas (1–10) están implementadas y
+verificadas:
 
-## Cómo verificar las pruebas (siguiente paso)
+- Paquete `DragonCurve` en `src/` con 4 submódulos: `Engine` (motor puro),
+  `TerminalUI` (UI de terminal), `Themes` (catálogos de color + fuente segura),
+  `Plotting` (helpers de lienzo). `DragonCurve.jl` los incluye y reexporta.
+- Los 5 scripts hacen `using DragonCurve`, sin lógica duplicada ni paletas
+  locales; todos con el guard `if abspath(PROGRAM_FILE) == @__FILE__`.
+- `scripts/terminal_ui.jl` eliminado (movido a `src/TerminalUI.jl`).
+- `Makefile` con un target por script (`ARGS="..."`), más `install`, `test`,
+  `galeria` y `help` (autogenerado). `make help` y `make test` verificados.
+- `README.md` actualizado: estructura con `src/`, uso con `make`, estándar de
+  terminal con `using DragonCurve` y nota de la fuente. Se quitó el enlace roto
+  a `docs/Temas.md` (preexistente).
 
-En una terminal normal, desde la raíz del proyecto:
+### Pruebas (136/136 en verde)
 
-```bash
-# Suite completa (la primera vez precompila Plots; luego es rápida)
-julia --project=. -e "using Pkg; Pkg.test()"
-```
+`make test` → `Test Summary: DragonCurve | 136 136`. Al correr la suite por
+primera vez tras la refactorización, 4 pruebas fallaban por un **desajuste de
+convención en `word_to_points`** (no un bug): el motor conserva la lógica original
+de los scripts, que añade un paso inicial sin giro (`vcat(0.0, turns)`), de modo
+que una palabra de N letras produce **N + 2 puntos** (N + 1 segmentos). Esa es la
+convención con la que se generó la galería. Las pruebas de Task 1/2 esperaban por
+error `N + 1` puntos; se corrigieron para reflejar la implementación real (y así
+**no cambia ninguna imagen de la galería**). El test de conteo de aristas se
+ajustó en consecuencia a `4 · ((2^4 − 1) + 1) = 64`.
 
-El motor (`Engine`) no depende de Plots, así que se puede validar la lógica de
-Task 1/2 de forma más ligera cargando el módulo y el archivo de tests directamente.
+### Verificación gráfica
 
-## Notas de entorno
+Los 5 scripts generan imágenes sin el error de fuente (se probó cada uno,
+incluido `four_dragons_seed.jl` con `-k`/`-x` y `folding_dragon_curve.jl`). Se
+confirmó que la semilla `D` en `four_dragons_seed.jl` reproduce exactamente el
+dragón clásico de `four_dragons.jl` (misma llamada a `generar_dragones("D", n)`).
+
+### Checks de limpieza (Task 10)
+
+- `grep terminal_ui scripts/` → 0 · `grep "const PALETAS" scripts/` → 0
+- `using DragonCurve` en scripts → 5/5 · guard estándar → 5/5
+- `Palatino`/`DejaVu` en código → solo en un comentario de `Themes.jl`.
 
 - Julia 1.12.6; backend gráfico GR.
 - Rama de trabajo: `27-rework,-con-make`.

@@ -8,17 +8,35 @@
 #
 # Submódulos:
 #   Engine      — lógica pura: palabras, semillas, puntos, rotaciones, teselado.
-#   (Themes, Plotting y TerminalUI se añaden en tareas posteriores.)
+#   TerminalUI  — estándar de terminal (banner, secciones, ayuda, catálogos).
+#   Themes      — catálogos de color (SOLIDOS, MOSAICO, GRADIENTES), FUENTE.
+#   Plotting    — helpers de ploteo (lienzo_base, marcar_origen!).
 # ==============================================================================
 
 module DragonCurve
 
+# --- Motor y UI de terminal: sin dependencias externas ---
 include("Engine.jl")
+include("TerminalUI.jl")
+
+# --- Catálogos y ploteo: dependen de Plots (Themes antes que Plotting) ---
+include("Themes.jl")
+include("Plotting.jl")
+
 using .Engine
-# Reexporta la API pública del motor (mismos nombres que se usaban en los scripts).
-for n in names(Engine)
-    n === :Engine && continue
-    @eval export $n
+using .TerminalUI
+using .Themes
+using .Plotting
+
+# Reexporta la API pública de cada submódulo (mismos nombres que usan los scripts).
+for M in (Engine, TerminalUI, Themes, Plotting)
+    for n in names(M)
+        n === nameof(M) && continue
+        @eval export $n
+    end
 end
+
+# Los submódulos quedan accesibles como DragonCurve.Engine, DragonCurve.Themes, …
+export Engine, TerminalUI, Themes, Plotting
 
 end # module DragonCurve

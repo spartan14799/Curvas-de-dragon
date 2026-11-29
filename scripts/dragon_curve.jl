@@ -4,36 +4,22 @@
 # Construye la curva de Heighway con 2ⁿ segmentos usando la regla de giros
 # en el plano complejo Z[i]. Dibuja la curva con gradiente de color.
 #
+# Los catálogos de gradiente (Themes.GRADIENTES), el lienzo (Plotting) y la
+# fuente segura (FUENTE) vienen del paquete DragonCurve.
+#
 # Uso:     julia --project=. scripts/dragon_curve.jl [OPCIONES]
 # Ayuda:   julia --project=. scripts/dragon_curve.jl --help
 # Salida:  assets/basic-dragon/curva_dragon_i<n>_p<paleta>[_sinejes].png
 # ==============================================================================
 
 using Plots
-
-include(joinpath(@__DIR__, "terminal_ui.jl"))
-using .TerminalUI
+using DragonCurve
 
 gr()
 
 # ==============================================================================
-# CATÁLOGO DE PALETAS Y GRADIENTES
+# CATÁLOGO DE GRADIENTES (centralizado en Themes.GRADIENTES)
 # ==============================================================================
-
-const PALETAS = Dict(
-    1 => ("Gradiente Mágico (Viridis/Plasma)", cgrad([
-            "#0d0887", "#46039f", "#7201a8", "#9e1795", "#bd3786",
-            "#d8576b", "#ed7953", "#fb9f3a", "#fdca26", "#f0e821",
-            "#b9de28", "#6ece58", "#29af7f", "#1fa187", "#1c7c93", "#2a5a8a"
-        ], 256)),
-    2 => ("Fuego e Incienso", cgrad(["#000000", "#7f0000", "#d7301f", "#ef6548", "#fdbb84", "#fff7ec"], 256)),
-    3 => ("Océano Profundo", cgrad(["#020617", "#0f172a", "#1e3a8a", "#0284c7", "#38bdf8", "#a5f3fc"], 256)),
-    4 => ("Neón Ciberpunk", cgrad(["#2e1065", "#7e22ce", "#c026d3", "#db2777", "#f43f5e", "#22d3ee"], 256)),
-    5 => ("Bosque Esmeralda", cgrad(["#022c22", "#064e3b", "#047857", "#10b981", "#6ee7b7", "#a7f3d0"], 256)),
-    6 => ("Arcoíris Turbo", :turbo),
-    7 => ("Atardecer Ámbar", cgrad(["#31103f", "#621850", "#b83253", "#e66045", "#f89e47", "#fae368"], 256)),
-    8 => ("Piedra Pizarra", cgrad(["#0f172a", "#1e293b", "#334155", "#475569", "#64748b", "#cbd5e1"], 256)),
-)
 
 const ALIAS = Dict(
     "--iter"   => :iter,   "-i" => :iter,
@@ -44,11 +30,13 @@ const ALIAS = Dict(
     "--out"    => :out,    "-o" => :out,
 )
 
-lineas_paletas() = [linea_catalogo(k, PALETAS[k][1], String[]) for k in sort(collect(keys(PALETAS)))]
+lineas_paletas() = lineas_gradientes(linea_catalogo)
 
 # ==============================================================================
 # GENERACIÓN DE PUNTOS EN Z[i]
 # ==============================================================================
+# Parametrización específica de este script (2ⁿ segmentos por conteo de bits);
+# distinta de la palabra del motor (2ⁿ − 1 giros), así que se mantiene local.
 
 function dragon_points(n::Int)
     N = 2^n
@@ -86,9 +74,9 @@ function generar_curva_png(
     )
     t0 = time()
 
-    id_valido = haskey(PALETAS, id_paleta) ? id_paleta : 1
+    id_valido = haskey(GRADIENTES, id_paleta) ? id_paleta : 1
     id_valido != id_paleta && msg_aviso("La paleta $id_paleta no existe; se usa la paleta $id_valido.")
-    nombre_paleta, gradiente = PALETAS[id_valido]
+    nombre_paleta, gradiente = GRADIENTES[id_valido]
 
     if isempty(archivo_final)
         sufijo_ejes = con_ejes ? "" : "_sinejes"
@@ -118,29 +106,13 @@ function generar_curva_png(
     ys = imag.(pts)
     t = range(0, 1, length = length(pts))
 
-    p = plot(
-        aspect_ratio = :equal,
-        framestyle = con_ejes ? :zerolines : :none,
-        xlabel = con_ejes ? "Re(z)" : "",
-        ylabel = con_ejes ? "Im(z)" : "",
-        guidefont = font(14, "DejaVu Serif", :black),
-        tickfont = font(10, "DejaVu Serif", :black),
-        grid = con_ejes,
-        gridalpha = 0.25,
-        gridstyle = :dash,
-        ticks = con_ejes,
-        legend = false,
-        size = (tam, tam),
-        dpi = 300,
-        background_color = :white
-    )
-
+    p = lienzo_base(; con_ejes = con_ejes, tam = tam, tam_guia = 14, tam_tick = 10)
     plot!(p, xs, ys,
           line_z = t,
           color = gradiente,
           linewidth = grosor)
 
-    con_ejes && scatter!(p, [0], [0], color = :black, markersize = 4, markerstrokewidth = 0)
+    marcar_origen!(p; con_ejes = con_ejes, markersize = 4)
 
     paso(3, 3, "Guardando la imagen")
     savefig(p, archivo_final)
@@ -230,4 +202,7 @@ function main()
     )
 end
 
-main()
+# Ejecuta main() solo cuando el archivo se invoca como script principal.
+if abspath(PROGRAM_FILE) == @__FILE__
+    main()
+end

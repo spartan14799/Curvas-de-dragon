@@ -10,9 +10,7 @@
 # ==============================================================================
 
 using Plots
-
-include(joinpath(@__DIR__, "terminal_ui.jl"))
-using .TerminalUI
+using DragonCurve
 
 gr()
 
@@ -109,8 +107,8 @@ function graficar_plegado_dragon(;
         ticks = false,
 
         legend = :topright,
-        legendfont = font(25, :black),
-        legendtitlefont = font(50, :bold, :black),
+        legendfont = font(25, FUENTE, :black),
+        legendtitlefont = font(50, FUENTE, :bold, :black),
 
         size = (1600, 1000),
         margin = 15Plots.mm,
@@ -195,4 +193,7 @@ function main()
     )
 end
 
-main()
+# Ejecuta main() solo cuando el archivo se invoca como script principal.
+if abspath(PROGRAM_FILE) == @__FILE__
+    main()
+end

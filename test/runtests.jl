@@ -68,10 +68,13 @@ using DragonCurve
 
     # --------------------------------------------------------------------------
     @testset "word_to_points" begin
-        # Arranca en el origen y tiene length(word) + 1 puntos.
+        # La curva arranca en el origen. El primer segmento es el "paso inicial"
+        # (sin giro) y luego cada letra añade un giro, de modo que una palabra de
+        # N letras produce N + 2 puntos (N + 1 segmentos). Esta es la convención
+        # con la que se generaron las imágenes de la galería.
         for w in ("D", "DDU", "UUDD")
             pts = word_to_points(w)
-            @test length(pts) == length(w) + 1
+            @test length(pts) == length(w) + 2
             @test pts[1] == 0.0 + 0.0im
         end
         # Cada paso avanza exactamente una unidad (|Δ| = 1).
@@ -128,8 +131,10 @@ using DragonCurve
         # El origen es compartido por los 4 dragones (todos empiezan en 0).
         @test cv[(0, 0)] == 4
 
-        # Nº total de aristas recorridas (con multiplicidad) = 4 · (2^4 − 1).
-        @test sum(values(ce)) == 4 * (2^4 - 1)
+        # Nº total de aristas recorridas (con multiplicidad). Cada dragón tiene
+        # length(word) + 1 aristas (= length(pts) − 1, con length(pts) = len+2);
+        # para la semilla "D" con 4 iteraciones: 4 · ((2^4 − 1) + 1) = 64.
+        @test sum(values(ce)) == 4 * ((2^4 - 1) + 1)
     end
 
 end

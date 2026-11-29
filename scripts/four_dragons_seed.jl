@@ -3,9 +3,13 @@
 # ==============================================================================
 # Genera 4 copias de un dragón rotadas por 1, i, -1, -i alrededor del origen
 # (como four_dragons.jl), pero la curva base se construye desde una SEMILLA
-# arbitraria en {D, U}, reutilizando la lógica de seed_dragon_curve.jl:
+# arbitraria en {D, U}:
 #   Método 1 (Recurrencia directa):  S_{n+1} = S_n · S₁ · S̄_n^R
 #   Método 2 (Producto de plegado):  intercala S_n y S̄_n^R con cada letra de S₁
+#
+# El motor (palabras, rotaciones, conteo de vértices/aristas) vive en el paquete
+# DragonCurve (src/Engine.jl); aquí queda la CLI, el ploteo y la presentación
+# del diagnóstico (marcado de colisiones y heatmap).
 #
 # Herramientas de diagnóstico de teselado:
 #   -x / --colisiones : marca vértices repetidos y aristas superpuestas.
@@ -18,38 +22,17 @@
 # ==============================================================================
 
 using Plots
-
-include(joinpath(@__DIR__, "terminal_ui.jl"))
-using .TerminalUI
+using DragonCurve
 
 gr()
 
 # ==============================================================================
-# CATÁLOGO DE PALETAS
+# CATÁLOGO DE PALETAS (centralizado en Themes.MOSAICO)
 # ==============================================================================
 # Paletas de 4 tonos (una por cada dragón rotado). Para las paletas de 2 colores
 # se alternan los tonos [C1, C2, C1, C2] sobre los 4 dragones.
-
-const PALETAS = Dict(
-    1 => ("Monocromática Azul Profundo (4 tonos)",
-          ["#0a1128", "#1c2541", "#2a3d66", "#475b87"]),
-    2 => ("Ocean Teal / Azul-Verdoso (4 tonos)",
-          ["#0f172a", "#133e4b", "#1e555c", "#2a7272"]),
-    3 => ("Azul e Índigo Profundo (4 tonos)",
-          ["#0f172a", "#1e1b4b", "#2e1065", "#3730a3"]),
-    4 => ("Azul Pizarra y Neutros (4 tonos)",
-          ["#0f172a", "#1e293b", "#334155", "#475569"]),
-    5 => ("Bicromática Azul y Naranja Intenso (2 colores)",
-          ["#1d4ed8", "#ea580c", "#1d4ed8", "#ea580c"]),
-    6 => ("Bicromática Azul Marino y Ámbar Suave (2 colores)",
-          ["#1e3a8a", "#d97706", "#1e3a8a", "#d97706"]),
-    7 => ("Cuadricromática Azul y Naranja (4 colores)",
-          ["#1d4ed8", "#ea580c", "#0284c7", "#f59e0b"]),
-)
-
-# Color de alto contraste para marcar colisiones cuando el heatmap está activo.
-const COLOR_COLISION        = "#dc2626"   # rojo intenso (sobre coloración por dragón)
-const COLOR_COLISION_HEAT   = "#00ff88"   # verde-lima (alto contraste sobre el heatmap)
+# Los colores de colisión (COLOR_COLISION / COLOR_COLISION_HEAT) también vienen
+# de Themes.
 
 const ALIAS = Dict(
     "--seed" => :seed,         "-s" => :seed,
@@ -63,159 +46,7 @@ const ALIAS = Dict(
     "--out" => :out,           "-o" => :out,
 )
 
-lineas_paletas() = [linea_catalogo(k, PALETAS[k][1], PALETAS[k][2])
-                    for k in sort(collect(keys(PALETAS)))]
-
-# ==============================================================================
-# LÓGICA DE GENERACIÓN (reutilizada de seed_dragon_curve.jl)
-# ==============================================================================
-# Scripts autocontenidos: se copia la lógica en lugar de importarla, para
-# mantener la convención del repo (cada script solo depende de terminal_ui.jl).
-
-function inverse_sequence(s::AbstractString)
-    trans = Dict('D' => 'U', 'U' => 'D')
-    return String([trans[c] for c in reverse(uppercase(s))])
-end
-
-# --- Definición 1: recurrencia directa  S_{n+1} = S_n * S_1 * \bar{(S_n)^R} ---
-function generate_word_direct(seed::AbstractString, iterations::Int)
-    s1 = uppercase(seed)
-    sn = s1
-    for _ in 2:iterations
-        sn_bar = inverse_sequence(sn)
-        sn = sn * s1 * sn_bar
-    end
-    return sn
-end
-
-# --- Definición 2: producto de plegado (intercalado por caracteres) ---
-function folding_product(s::AbstractString, t::AbstractString)
-    s_upper = uppercase(s)
-    t_upper = uppercase(t)
-    s_bar = inverse_sequence(s_upper)
-    len_t = length(t_upper)
-    chars_t = collect(t_upper)
-
-    buf = IOBuffer()
-    for i in 1:len_t
-        block = isodd(i) ? s_upper : s_bar
-        print(buf, block)
-        print(buf, chars_t[i])
-    end
-    print(buf, isodd(len_t + 1) ? s_upper : s_bar)
-
-    return String(take!(buf))
-end
-
-function generate_word_folding(seed::AbstractString, iterations::Int)
-    word = uppercase(seed)
-    for _ in 2:iterations
-        word = folding_product(word, uppercase(seed))
-    end
-    return word
-end
-
-# --- Conversión de la palabra a coordenadas en el plano complejo ---
-function word_to_points(word::AbstractString)
-    turns = [c == 'D' ? π/2 : -π/2 for c in uppercase(word)]
-    all_turns = vcat(0.0, turns)
-
-    points = ComplexF64[0.0 + 0.0im]
-    current_angle = 0.0
-
-    for α in all_turns
-        current_angle += α
-        push!(points, last(points) + cis(current_angle))
-    end
-    return points
-end
-
-# Muestra solo el inicio de palabras muy largas para no inundar la terminal.
-resumen_palabra(w::AbstractString; max::Int = 64) =
-    length(w) <= max ? w : string(first(w, max), "… (+", length(w) - max, " más)")
-
-# Las 4 rotaciones del mosaico: 1, i, -1, -i.
-const ROTACIONES = ComplexF64[1.0 + 0.0im, 0.0 + 1.0im, -1.0 + 0.0im, 0.0 - 1.0im]
-
-"""
-    generar_dragones(seed, iteraciones; metodo=1) -> (word, pts_base, dragones)
-
-Genera la palabra del dragón para la semilla dada (método 1 = recurrencia
-directa, método 2 = producto de plegado), la convierte en la curva base
-`pts_base` (vector de `ComplexF64`) y devuelve además `dragones`: un vector con
-las 4 curvas rotadas por `ROTACIONES` (1, i, -1, -i).
-"""
-function generar_dragones(seed::AbstractString, iteraciones::Int; metodo::Int = 1)
-    word = metodo == 1 ? generate_word_direct(seed, iteraciones) :
-                         generate_word_folding(seed, iteraciones)
-    pts_base = word_to_points(word)
-    dragones = [pts_base .* rot for rot in ROTACIONES]
-    return word, pts_base, dragones
-end
-
-# ==============================================================================
-# DIAGNÓSTICO DE TESELADO: CANONICALIZACIÓN Y CONTEO
-# ==============================================================================
-# Las curvas son poligonales sobre la retícula entera (cada paso avanza una
-# unidad). Para detectar colisiones y contar pasadas se canonicalizan vértices
-# y aristas a coordenadas enteras, evitando el ruido numérico de cis().
-
-# Un vértice del plano complejo -> par de enteros (redondeo a la retícula).
-canonizar_vertice(z::Complex)::Tuple{Int,Int} =
-    (round(Int, real(z)), round(Int, imag(z)))
-
-# Una arista (par de vértices) -> par ORDENADO de vértices enteros, de modo que
-# ida y vuelta sobre el mismo tramo se cuenten como la misma arista.
-function canonizar_arista(a::Complex, b::Complex)
-    va = canonizar_vertice(a)
-    vb = canonizar_vertice(b)
-    return va <= vb ? (va, vb) : (vb, va)
-end
-
-"""
-    contar_vertices(dragones) -> Dict{Tuple{Int,Int},Int}
-
-Cuenta cuántas veces el conjunto de los 4 dragones visita cada vértice entero.
-Cada curva se recorre por sus puntos; los extremos compartidos entre segmentos
-de una misma curva se cuentan una sola vez por curva.
-"""
-function contar_vertices(dragones)
-    conteo = Dict{Tuple{Int,Int},Int}()
-    for pts in dragones
-        vistos = Set{Tuple{Int,Int}}()
-        for z in pts
-            v = canonizar_vertice(z)
-            if !(v in vistos)
-                push!(vistos, v)
-                conteo[v] = get(conteo, v, 0) + 1
-            end
-        end
-    end
-    return conteo
-end
-
-"""
-    contar_aristas(dragones) -> Dict{Tuple,Int}
-
-Cuenta cuántas veces el conjunto de los 4 dragones recorre cada arista unitaria
-de la retícula (clave: par ordenado de vértices enteros).
-"""
-function contar_aristas(dragones)
-    conteo = Dict{Tuple{Tuple{Int,Int},Tuple{Int,Int}},Int}()
-    for pts in dragones
-        for i in 1:(length(pts) - 1)
-            e = canonizar_arista(pts[i], pts[i + 1])
-            conteo[e] = get(conteo, e, 0) + 1
-        end
-    end
-    return conteo
-end
-
-# Punto medio (en coordenadas de ploteo) de una arista canónica.
-function punto_medio_arista(e)
-    (va, vb) = e
-    return ((va[1] + vb[1]) / 2, (va[2] + vb[2]) / 2)
-end
+lineas_paletas() = lineas_mosaico(linea_catalogo)
 
 # ==============================================================================
 # MARCADO DE COLISIONES (--colisiones)
@@ -228,7 +59,8 @@ Marca sobre el gráfico `p` los puntos de colisión del conjunto de los 4 dragon
   - Vértices visitados ≥2 veces (autointersecciones y puntos compartidos).
   - Punto medio de cada arista unitaria recorrida ≥2 veces (tramos superpuestos).
 
-Devuelve cuántos vértices y cuántas aristas en colisión se marcaron.
+El conteo lo hace el motor (`contar_vertices`, `contar_aristas`,
+`punto_medio_arista`). Devuelve cuántos vértices y cuántas aristas se marcaron.
 """
 function marcar_colisiones!(p, dragones; color = COLOR_COLISION)
     cv = contar_vertices(dragones)
@@ -339,8 +171,8 @@ end
 Genera el mosaico de 4 dragones (1, i, -1, -i) a partir de la semilla dada y lo
 guarda como PNG. Devuelve la ruta del archivo.
 
-- `heatmap=true` colorea por nº de pasadas y anula la paleta (Task 6).
-- `colisiones=true` marca vértices/aristas repetidos (Task 5).
+- `heatmap=true` colorea por nº de pasadas y anula la paleta.
+- `colisiones=true` marca vértices/aristas repetidos.
 """
 function graficar_4_dragones_seed(
         seed::AbstractString,
@@ -355,10 +187,10 @@ function graficar_4_dragones_seed(
     )
     t0 = time()
 
-    id_valido = haskey(PALETAS, id_paleta) ? id_paleta : 1
+    id_valido = haskey(MOSAICO, id_paleta) ? id_paleta : 1
     (!heatmap && id_valido != id_paleta) &&
         msg_aviso("La paleta $id_paleta no existe; se usa la paleta $id_valido.")
-    nombre_paleta, colores_elegidos = PALETAS[id_valido]
+    nombre_paleta, colores_elegidos = MOSAICO[id_valido]
 
     nombre_metodo = metodo == 1 ? "Recurrencia directa" : "Producto de plegado"
 
@@ -388,24 +220,7 @@ function graficar_4_dragones_seed(
     msg_info("Palabra: $(resumen_palabra(word))")
 
     paso(2, 3, "Trazando las 4 rotaciones (1, i, -1, -i)")
-    p = plot(
-        aspect_ratio = :equal,
-        framestyle = con_ejes ? :zerolines : :none,
-        xlabel = con_ejes ? "Re(z)" : "",
-        ylabel = con_ejes ? "Im(z)" : "",
-        guidefont = font(18, "DejaVu Serif", :black),
-        tickfont = font(14, "DejaVu Serif", :black),
-        ticklinewidth = con_ejes ? 2.0 : 0.0,
-        grid = con_ejes,
-        gridalpha = 0.25,
-        gridstyle = :dash,
-        gridlinewidth = 1.0,
-        ticks = con_ejes,
-        legend = false,
-        size = (1200, 1200),
-        dpi = 300,
-        background_color = :white
-    )
+    p = lienzo_base(; con_ejes = con_ejes)
 
     if heatmap
         # Ruta de coloración por nº de pasadas (anula la paleta).
@@ -426,8 +241,7 @@ function graficar_4_dragones_seed(
         msg_info("Colisiones marcadas: $n_vert vértices repetidos, $n_aristas aristas superpuestas.")
     end
 
-    con_ejes && scatter!(p, [0], [0], color = :black, markersize = 5,
-                         markerstrokewidth = 0, label = "")
+    marcar_origen!(p; con_ejes = con_ejes)
 
     paso(3, 3, "Guardando la imagen")
     savefig(p, archivo_salida)
