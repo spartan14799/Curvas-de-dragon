@@ -41,8 +41,6 @@ computacionales.
   doblamiento `G(X) = X ∪_* X`, con `[0,1]` como coálgebra terminal (teorema de
   Freyd) y mapa de estructura isomorfo (lema de Lambek).
 
-El guion de la ponencia está en [`docs/Temas.md`](docs/Temas.md).
-
 ## Estructura del repositorio
 
 ```
@@ -55,15 +53,21 @@ Curvas-de-dragon-ALTENCOA11-2026/
 │   └── seed-curves/             #   ← seed_dragon_curve.jl
 │       ├── first_definition/    #       método 1 (recurrencia directa)
 │       └── second_definition/   #       método 2 (producto de plegado)
-├── docs/
-│   └── Temas.md                 # Guion de la ponencia
-├── scripts/
-│   ├── terminal_ui.jl           # Módulo común de estilo de terminal
+├── src/                         # Paquete DragonCurve (lógica reutilizable)
+│   ├── DragonCurve.jl           #   módulo raíz: incluye y reexporta submódulos
+│   ├── Engine.jl                #   motor: palabras, puntos, rotaciones, teselado
+│   ├── TerminalUI.jl            #   estándar de terminal (banner, ayuda, catálogos)
+│   ├── Themes.jl                #   catálogos de color (SOLIDOS, MOSAICO, GRADIENTES) y fuente
+│   └── Plotting.jl              #   helpers de ploteo (lienzo_base, marcar_origen!)
+├── scripts/                     # Solo CLI: parseo de args y llamada al paquete
 │   ├── dragon_curve.jl          # Curva con gradiente de color
 │   ├── folding_dragon_curve.jl  # Autosemejanza D = f₁(D) ∪ f₂(D)
 │   ├── seed_dragon_curve.jl     # Curva a partir de una semilla
 │   ├── four_dragons.jl          # Teselado con 4 dragones
 │   └── four_dragons_seed.jl     # Teselado con 4 dragones por semilla (+ diagnóstico)
+├── test/
+│   └── runtests.jl              # Pruebas del motor (make test)
+├── Makefile
 ├── Project.toml
 ├── Manifest.toml
 └── README.md
@@ -81,17 +85,69 @@ Las subcarpetas de `assets/` se crean automáticamente al ejecutar cada script.
 ```bash
 git clone https://github.com/spartan14799/Curvas-de-dragon-ALTENCOA11-2026.git
 cd Curvas-de-dragon-ALTENCOA11-2026
-julia --project=. -e 'using Pkg; Pkg.instantiate()'
+make install          # equivale a: julia --project=. -e 'using Pkg; Pkg.instantiate()'
 ```
+
+La lógica común vive en el paquete `DragonCurve` (carpeta `src/`): el motor de la
+curva (`Engine`), el estándar de terminal (`TerminalUI`), los catálogos de color
+y la fuente (`Themes`) y los helpers de ploteo (`Plotting`). Los scripts solo
+hacen `using DragonCurve` y se encargan de la línea de comandos.
 
 ## Ejecución de los scripts
 
-Todos los comandos se ejecutan **desde la raíz del repositorio**, aunque las rutas
-de salida no dependen del directorio de trabajo. Todos los scripts aceptan
+La forma recomendada es con **`make`** (ver `make help` para la lista de targets).
+Cada script tiene su target y las banderas se pasan con `ARGS="..."`:
+
+```bash
+make help                                   # lista de targets
+make flags                                  # TODAS las banderas de los 5 scripts
+make dragon ARGS="-i 12 -p 4"               # dragon_curve.jl
+make seed ARGS="-s UDU -i 7 -p 4"           # seed_dragon_curve.jl
+make four-dragons ARGS="-i 8 -e false -p 7" # four_dragons.jl
+make four-dragons-seed ARGS="-s DD -i 4 -k true -x true"
+make folding ARGS="-i 12 -g 3.0"            # folding_dragon_curve.jl
+make test                                   # suite de pruebas del motor
+make galeria                                # regenera las imágenes de ejemplo
+```
+
+### Ver las banderas de cada comando
+
+Las banderas (semilla, color, ejes, grosor…) viven en la ayuda de cada script,
+que es la fuente de verdad. Hay dos formas de consultarlas con `make`:
+
+```bash
+make flags                       # vuelca el --help de los 5 scripts, de corrido
+make seed ARGS="--help"          # solo las banderas de ese script
+```
+
+### Pasar varias banderas a la vez (ARGS)
+
+Todas las banderas de un script se pasan dentro de `ARGS="..."`, separadas por
+espacios. Por ejemplo, para la semilla `DDDDDDUDUD` **sin ejes** y con **grosor de
+línea 4.5**:
+
+```bash
+make seed ARGS="-s DDDDDDUDUD -e false -g 4.5"
+```
+
+O con los nombres largos de las banderas (equivalente):
+
+```bash
+make seed ARGS="--seed DDDDDDUDUD --ejes false --grosor 4.5"
+```
+
+Puedes combinar todas las que quieras; las que omitas usan su valor por defecto:
+
+```bash
+make seed ARGS="-s DDDDDDUDUD -i 7 -m 1 -p 4 -e false -g 4.5"
+```
+
+También puedes invocar los scripts directamente con Julia. Todos aceptan
 `-h` / `--help` para mostrar su ayuda con el mismo formato.
 
 ```bash
 julia --project=. scripts/<script>.jl --help
+julia --project=. scripts/seed_dragon_curve.jl -s DDDDDDUDUD -e false -g 4.5
 ```
 
 ### `dragon_curve.jl` — curva con gradiente
@@ -265,9 +321,9 @@ son imágenes PNG**, que se guardan en `assets/`.
 <table>
   <tr>
     <td align="center">
-      <img src="assets/seed-curves/first_definition/curva_dragon_UUDD_i6_p1.png" width="320" alt="Dragón con semilla UUDD"><br>
-      <b>Semilla UUDD</b><br>
-      <sub><code>scripts/seed_dragon_curve.jl -s UUDD -i 6 -p 1</code></sub>
+      <img src="assets/seed-curves/first_definition/curva_dragon_UDDDU_i8_p8.png" width="320" alt="Dragón con semilla UDDDU"><br>
+      <b>Semilla UDDDU</b><br>
+      <sub><code>scripts/seed_dragon_curve.jl -s UDDDU -i 8 -p 8</code></sub>
     </td>
     <td align="center">
       <img src="assets/seed-curves/first_definition/curva_dragon_UDU_i7_p4.png" width="320" alt="Dragón con semilla UDU"><br>
@@ -282,9 +338,9 @@ son imágenes PNG**, que se guardan en `assets/`.
       <sub><code>scripts/seed_dragon_curve.jl -s D -i 10 -p 6</code></sub>
     </td>
     <td align="center">
-      <img src="assets/seed-curves/first_definition/curva_dragon_DDU_i6_p7.png" width="320" alt="Dragón con semilla DDU"><br>
-      <b>Semilla DDU</b><br>
-      <sub><code>scripts/seed_dragon_curve.jl -s DDU -i 6 -p 7</code></sub>
+      <img src="assets/seed-curves/first_definition/curva_dragon_DUDDU_i7_p7.png" width="320" alt="Dragón con semilla DUDDU"><br>
+      <b>Semilla DUDDU</b><br>
+      <sub><code>scripts/seed_dragon_curve.jl -s DUDDU -i 7 -p 7</code></sub>
     </td>
   </tr>
 </table>
@@ -320,8 +376,8 @@ son imágenes PNG**, que se guardan en `assets/`.
 
 ## Estándar de terminal
 
-Todos los scripts de `scripts/` comparten el módulo
-[`terminal_ui.jl`](scripts/terminal_ui.jl), así que se ven y se usan igual:
+Todos los scripts de `scripts/` comparten el submódulo `TerminalUI` del paquete
+[`DragonCurve`](src/TerminalUI.jl), así que se ven y se usan igual:
 
 - **Banner** de apertura con el nombre del script.
 - **Secciones** (`> Parámetros`, `> Generación`) con línea separadora.
@@ -333,11 +389,15 @@ Todos los scripts de `scripts/` comparten el módulo
 - **Sin color** automáticamente si la salida no es una terminal o si existe la
   variable de entorno `NO_COLOR`.
 
+Toda la tipografía usa una **fuente única y segura** (`Themes.FUENTE = "Computer
+Modern"`), que GR resuelve con su fuente integrada sin depender de familias del
+sistema. Sustituye a las antiguas `"Palatino-Roman"` y `"DejaVu Serif"`, que en
+algunos equipos provocaban el error «fuente no encontrada» al guardar la imagen.
+
 Para crear un script nuevo con el mismo estilo:
 
 ```julia
-include(joinpath(@__DIR__, "terminal_ui.jl"))
-using .TerminalUI
+using DragonCurve   # trae TerminalUI, Engine, Themes y Plotting
 
 banner("Mi nuevo script")
 seccion("Parámetros")

@@ -1,11 +1,11 @@
 # ==============================================================================
-# terminal_ui.jl — Estándar de terminal para los scripts del proyecto
+# TerminalUI.jl — Estándar de terminal del paquete DragonCurve
 # ==============================================================================
-# Módulo SIN dependencias externas (solo biblioteca estándar de Julia).
-# Todos los scripts de `scripts/` lo cargan al inicio con:
+# Submódulo SIN dependencias externas (solo biblioteca estándar de Julia).
+# Reexportado por `DragonCurve`, de modo que los scripts de `scripts/` lo cargan
+# al inicio con:
 #
-#     include(joinpath(@__DIR__, "terminal_ui.jl"))
-#     using .TerminalUI
+#     using DragonCurve        # trae TerminalUI, Engine, Themes y Plotting
 #
 # Convenciones visuales (no cambiar sin actualizar todos los scripts):
 #   - Banner de apertura con el nombre del script (línea doble `=`).
@@ -15,6 +15,9 @@
 #   - Ayuda (-h / --help) con el mismo formato en todos los scripts.
 #   - Los colores se desactivan solos si la salida no es una terminal
 #     o si existe la variable de entorno NO_COLOR.
+#
+# `RAIZ` apunta a la raíz del repositorio: como este archivo vive en `src/`, la
+# carpeta padre (`dirname(@__DIR__)`) es la raíz, igual que antes desde scripts/.
 # ==============================================================================
 
 module TerminalUI
@@ -31,7 +34,7 @@ export ANCHO, RAIZ,
 # ------------------------------------------------------------------------------
 
 const ANCHO = 67                  # ancho de las líneas separadoras
-const RAIZ  = dirname(@__DIR__)   # raíz del repositorio (carpeta padre de scripts/)
+const RAIZ  = dirname(@__DIR__)   # raíz del repositorio (carpeta padre de src/)
 
 const CODIGOS = Dict(
     :reset    => "\e[0m",

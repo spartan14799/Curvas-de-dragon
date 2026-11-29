@@ -4,40 +4,22 @@
 # Dibuja el dragón clásico (Heighway) rotado por 1, i, -1, -i alrededor del
 # origen para obtener el mosaico de 4 dragones.
 #
+# La lógica (palabra clásica, puntos, rotaciones) vive en el paquete DragonCurve
+# (src/Engine.jl); aquí solo queda la CLI y el ploteo.
+#
 # Uso:     julia --project=. scripts/four_dragons.jl [OPCIONES]
 # Ayuda:   julia --project=. scripts/four_dragons.jl --help
 # Salida:  assets/four-dragons/mosaico_4dragones_i<iter>_p<paleta>[_sinejes].png
 # ==============================================================================
 
 using Plots
-
-include(joinpath(@__DIR__, "terminal_ui.jl"))
-using .TerminalUI
+using DragonCurve
 
 gr()
 
 # ==============================================================================
-# CATÁLOGO DE PALETAS
+# CATÁLOGO DE PALETAS (centralizado en Themes.MOSAICO)
 # ==============================================================================
-# Para las paletas de 2 colores se alternan los tonos [C1, C2, C1, C2]
-# y así se aplican a los 4 dragones rotados.
-
-const PALETAS = Dict(
-    1 => ("Monocromática Azul Profundo (4 tonos)",
-          ["#0a1128", "#1c2541", "#2a3d66", "#475b87"]),
-    2 => ("Ocean Teal / Azul-Verdoso (4 tonos)",
-          ["#0f172a", "#133e4b", "#1e555c", "#2a7272"]),
-    3 => ("Azul e Índigo Profundo (4 tonos)",
-          ["#0f172a", "#1e1b4b", "#2e1065", "#3730a3"]),
-    4 => ("Azul Pizarra y Neutros (4 tonos)",
-          ["#0f172a", "#1e293b", "#334155", "#475569"]),
-    5 => ("Bicromática Azul y Naranja Intenso (2 colores)",
-          ["#1d4ed8", "#ea580c", "#1d4ed8", "#ea580c"]),
-    6 => ("Bicromática Azul Marino y Ámbar Suave (2 colores)",
-          ["#1e3a8a", "#d97706", "#1e3a8a", "#d97706"]),
-    7 => ("Cuadricromática Azul y Naranja (4 colores)",
-          ["#1d4ed8", "#ea580c", "#0284c7", "#f59e0b"]),
-)
 
 const ALIAS = Dict(
     "--iter" => :iter,     "-i" => :iter,
@@ -47,41 +29,7 @@ const ALIAS = Dict(
     "--out" => :out,       "-o" => :out,
 )
 
-lineas_paletas() = [linea_catalogo(k, PALETAS[k][1], PALETAS[k][2])
-                    for k in sort(collect(keys(PALETAS)))]
-
-# ==============================================================================
-# LÓGICA DE GENERACIÓN
-# ==============================================================================
-
-function inverse_sequence(s::AbstractString)
-    trans = Dict('D' => 'U', 'U' => 'D')
-    return String([trans[c] for c in reverse(uppercase(s))])
-end
-
-# Secuencia del dragón clásico: S_{n+1} = S_n * D * S̄_n^R
-function generate_classic_dragon_word(iterations::Int)
-    sn = "D"
-    for _ in 2:iterations
-        sn_bar = inverse_sequence(sn)
-        sn = sn * "D" * sn_bar
-    end
-    return sn
-end
-
-function word_to_points(word::AbstractString)
-    turns = [c == 'D' ? π/2 : -π/2 for c in uppercase(word)]
-    all_turns = vcat(0.0, turns)
-
-    points = ComplexF64[0.0 + 0.0im]
-    current_angle = 0.0
-
-    for α in all_turns
-        current_angle += α
-        push!(points, last(points) + cis(current_angle))
-    end
-    return points
-end
+lineas_paletas() = lineas_mosaico(linea_catalogo)
 
 # ==============================================================================
 # GRAFICACIÓN DEL MOSAICO
@@ -102,10 +50,10 @@ function graficar_4_dragones(
     )
     t0 = time()
 
-    id_valido = haskey(PALETAS, id_paleta) ? id_paleta : 1
+    id_valido = haskey(MOSAICO, id_paleta) ? id_paleta : 1
     id_valido != id_paleta &&
         msg_aviso("La paleta $id_paleta no existe; se usa la paleta $id_valido.")
-    nombre_paleta, colores_elegidos = PALETAS[id_valido]
+    nombre_paleta, colores_elegidos = MOSAICO[id_valido]
 
     if isempty(archivo_salida)
         sufijo = con_ejes ? "" : "_sinejes"
@@ -125,38 +73,17 @@ function graficar_4_dragones(
 
     seccion("Generación")
     paso(1, 3, "Generando la palabra del dragón")
-    word = generate_classic_dragon_word(iteraciones)
-    pts_base = word_to_points(word)
+    word, pts_base, dragones = generar_dragones("D", iteraciones; metodo = 1)
     msg_info("Longitud de la palabra: $(length(word)) giros")
 
     paso(2, 3, "Trazando las 4 rotaciones (1, i, -1, -i)")
-    p = plot(
-        aspect_ratio = :equal,
-        framestyle = con_ejes ? :zerolines : :none,
-        xlabel = con_ejes ? "Re(z)" : "",
-        ylabel = con_ejes ? "Im(z)" : "",
-        guidefont = font(18, "DejaVu Serif", :black),
-        tickfont = font(14, "DejaVu Serif", :black),
-        ticklinewidth = con_ejes ? 2.0 : 0.0,
-        grid = con_ejes,
-        gridalpha = 0.25,
-        gridstyle = :dash,
-        gridlinewidth = 1.0,
-        ticks = con_ejes,
-        legend = false,
-        size = (1200, 1200),
-        dpi = 300,
-        background_color = :white
-    )
-
-    rotaciones = [1.0 + 0.0im, 0.0 + 1.0im, -1.0 + 0.0im, 0.0 - 1.0im]
-    for (k, rot) in enumerate(rotaciones)
-        pts_rot = pts_base .* rot
+    p = lienzo_base(; con_ejes = con_ejes)
+    for (k, pts_rot) in enumerate(dragones)
         plot!(p, real.(pts_rot), imag.(pts_rot),
               color = colores_elegidos[k], linewidth = grosor)
     end
 
-    con_ejes && scatter!(p, [0], [0], color = :black, markersize = 5, markerstrokewidth = 0)
+    marcar_origen!(p; con_ejes = con_ejes)
 
     paso(3, 3, "Guardando la imagen")
     savefig(p, archivo_salida)
@@ -238,4 +165,7 @@ function main()
                         grosor = grosor, archivo_salida = salida)
 end
 
-main()
+# Ejecuta main() solo cuando el archivo se invoca como script principal.
+if abspath(PROGRAM_FILE) == @__FILE__
+    main()
+end
