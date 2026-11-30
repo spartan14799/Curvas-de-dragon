@@ -61,6 +61,45 @@ using DragonCurve
     end
 
     # --------------------------------------------------------------------------
+    @testset "folding_power (potencia de plegado)" begin
+        # n = 1 devuelve la semilla (en mayúsculas).
+        @test folding_power("UUDD", 1) == "UUDD"
+        @test folding_power("d", 1) == "D"
+        # Potencia ≥ 1 obligatoria.
+        @test_throws ArgumentError folding_power("D", 0)
+        # Coincide con generate_word_folding (misma semilla usada como factor).
+        for n in 1:6, s in ("D", "UUDD", "UDU", "DDUUD")
+            @test folding_power(s, n) == generate_word_folding(s, n)
+        end
+        # Longitud: potencia p de una semilla de L símbolos da (L+1)^p − 1.
+        for p in 1:5, L_seed in ("D", "UUDD", "UDU")
+            L = length(L_seed)
+            @test length(folding_power(L_seed, p)) == (L + 1)^p - 1
+        end
+    end
+
+    # --------------------------------------------------------------------------
+    @testset "folding_product_sequence (producto de curvas distintas)" begin
+        # Una sola secuencia devuelve esa palabra (en mayúsculas).
+        @test folding_product_sequence(["UDU"]) == "UDU"
+        @test folding_product_sequence(["d"]) == "D"
+        # Vacío es un error.
+        @test_throws ArgumentError folding_product_sequence(String[])
+        # Dos factores ≡ folding_product directo.
+        @test folding_product_sequence(["D", "UUDD"]) == folding_product("D", "UUDD")
+        # Asociatividad del producto de Dekking: el agrupamiento no importa.
+        A, B, C = "D", "UUDD", "UDU"
+        @test folding_product_sequence([A, B, C]) ==
+              folding_product(folding_product(A, B), C) ==
+              folding_product(A, folding_product(B, C))
+        # Longitud del producto S₁*…*Sₙ: ∏(|Sᵢ|+1) − 1.
+        for facs in (["D", "UUDD"], ["D", "UUDD", "UDU"], ["DU", "DDU", "U"])
+            esperado = prod(length(s) + 1 for s in facs) - 1
+            @test length(folding_product_sequence(facs)) == esperado
+        end
+    end
+
+    # --------------------------------------------------------------------------
     @testset "generar_palabra (selector de método)" begin
         @test generar_palabra("UUDD", 4; metodo = 1) == generate_word_direct("UUDD", 4)
         @test generar_palabra("UUDD", 4; metodo = 2) == generate_word_folding("UUDD", 4)
@@ -99,6 +138,18 @@ using DragonCurve
         @test word == classic_dragon_word(5)
         @test pts_base == word_to_points(word)
         # Cada dragón es la base rotada por 1, i, -1, -i.
+        for (k, rot) in enumerate(DragonCurve.Engine.ROTACIONES)
+            @test dragones[k] == pts_base .* rot
+        end
+    end
+
+    # --------------------------------------------------------------------------
+    @testset "generar_dragones_producto (mosaico del producto)" begin
+        secuencias = ["D", "UUDD"]
+        word, pts_base, dragones = generar_dragones_producto(secuencias)
+        @test length(dragones) == 4
+        @test word == folding_product_sequence(secuencias)
+        @test pts_base == word_to_points(word)
         for (k, rot) in enumerate(DragonCurve.Engine.ROTACIONES)
             @test dragones[k] == pts_base .* rot
         end

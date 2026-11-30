@@ -17,9 +17,10 @@ module Engine
 
 export inverse_sequence,
        generate_word_direct, folding_product, generate_word_folding,
+       folding_power, folding_product_sequence,
        classic_dragon_word, generar_palabra,
        word_to_points, resumen_palabra,
-       ROTACIONES, generar_dragones,
+       ROTACIONES, generar_dragones, generar_dragones_producto,
        canonizar_vertice, canonizar_arista, punto_medio_arista,
        contar_vertices, contar_aristas
 
@@ -102,6 +103,64 @@ function generate_word_folding(seed::AbstractString, iterations::Int)
 end
 
 # ------------------------------------------------------------------------------
+# Separación de conceptos: POTENCIA de plegado  vs  PRODUCTO de curvas distintas
+# ------------------------------------------------------------------------------
+# Hasta aquí, `generate_word_folding(seed, n)` confunde dos ideas: usa la MISMA
+# semilla como factor en cada paso, de modo que la «potencia de plegado» y la
+# «semilla generadora» son lo mismo. Las dos funciones siguientes las separan,
+# siguiendo la definición de Dekking (producto de plegado S * T, asociativo):
+#
+#   - folding_power(S, n)              → Sⁿ* = S * S * … * S   (n factores iguales)
+#   - folding_product_sequence([S₁…])  → S₁ * S₂ * … * Sₙ      (factores distintos)
+#
+# Con ambas, la potencia de plegado (cuántos factores) deja de estar atada a la
+# semilla (qué factores), y el usuario puede combinar curvas arbitrarias.
+
+"""
+    folding_power(seed, n)
+
+`n`-ésima **potencia de plegado** de la semilla: `S^{*n} = S * S * … * S`
+(`n` factores iguales), con el producto de plegado de Dekking asociado por la
+izquierda. `n = 1` devuelve la semilla (en mayúsculas); `n ≥ 1`.
+
+A diferencia de `generate_word_folding`, el nombre y el parámetro `n` dejan
+explícito que aquí `n` es la *potencia* (número de factores), separada del
+contenido de la semilla. Para la semilla `S` ambas coinciden numéricamente,
+pero `folding_power` es la pieza que se combina con `folding_product_sequence`.
+"""
+function folding_power(seed::AbstractString, n::Int)
+    n < 1 && throw(ArgumentError("La potencia de plegado n debe ser ≥ 1 (recibido $n)."))
+    s = uppercase(seed)
+    word = s
+    for _ in 2:n
+        word = folding_product(word, s)
+    end
+    return word
+end
+
+"""
+    folding_product_sequence(secuencias)
+
+**Producto de plegado** de varias curvas posiblemente **distintas**:
+`S₁ * S₂ * … * Sₙ`, asociado por la izquierda
+(`(((S₁ * S₂) * S₃) * …) * Sₙ`). Por la asociatividad del producto de Dekking,
+el agrupamiento no cambia el resultado.
+
+`secuencias` es un iterable de palabras en `{D, U}` (se normalizan a mayúsculas).
+Debe contener al menos una; con una sola, devuelve esa palabra tal cual.
+"""
+function folding_product_sequence(secuencias)
+    palabras = [uppercase(s) for s in secuencias]
+    isempty(palabras) &&
+        throw(ArgumentError("Se requiere al menos una secuencia para el producto de plegado."))
+    word = palabras[1]
+    for k in 2:length(palabras)
+        word = folding_product(word, palabras[k])
+    end
+    return word
+end
+
+# ------------------------------------------------------------------------------
 # Dragón clásico y selector de método
 # ------------------------------------------------------------------------------
 
@@ -174,6 +233,22 @@ Genera la palabra (según `metodo`), la convierte en la curva base `pts_base`
 """
 function generar_dragones(seed::AbstractString, iteraciones::Int; metodo::Int = 1)
     word = generar_palabra(seed, iteraciones; metodo = metodo)
+    pts_base = word_to_points(word)
+    dragones = [pts_base .* rot for rot in ROTACIONES]
+    return word, pts_base, dragones
+end
+
+"""
+    generar_dragones_producto(secuencias) -> (word, pts_base, dragones)
+
+Variante de `generar_dragones` para el **producto de plegado de curvas
+distintas**: construye la palabra `S₁ * S₂ * … * Sₙ` con
+`folding_product_sequence`, la convierte en la curva base `pts_base` y devuelve
+las 4 copias rotadas por `ROTACIONES` (1, i, -1, -i), listas para diagnosticar
+si teselan el plano con `contar_vertices` / `contar_aristas`.
+"""
+function generar_dragones_producto(secuencias)
+    word = folding_product_sequence(secuencias)
     pts_base = word_to_points(word)
     dragones = [pts_base .* rot for rot in ROTACIONES]
     return word, pts_base, dragones
