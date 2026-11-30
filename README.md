@@ -197,6 +197,7 @@ Dekking tiene su propio script: `folding_product.jl`.
 | `-p`, `--paleta <1-8>` | Color de la curva | `1` |
 | `-e`, `--ejes <bool>` | Mostrar ejes y cuadrícula | `true` |
 | `-g`, `--grosor <float>` | Grosor de la línea | `3.0` |
+| `-l`, `--label <bool>` | Mostrar la etiqueta de la semilla sobre la figura | `true` |
 | `-o`, `--out <ruta>` | Archivo de salida | ver [datos](#dónde-se-guardan-los-datos) |
 
 ```bash
@@ -228,6 +229,7 @@ argumentos entra en **modo interactivo**.
 | `-p`, `--paleta <int>` | Color `1-8` (curva única) o paleta `1-7` (teselado) | `1` |
 | `-e`, `--ejes <bool>` | Mostrar ejes y cuadrícula | `true` |
 | `-g`, `--grosor <float>` | Grosor de la línea | `4.0` |
+| `-l`, `--label <bool>` | Mostrar la etiqueta del producto sobre la figura (solo curva única) | `true` |
 | `-o`, `--out <ruta>` | Archivo de salida | `assets/folding-product/...` |
 
 ```bash

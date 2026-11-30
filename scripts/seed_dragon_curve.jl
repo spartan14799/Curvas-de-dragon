@@ -38,6 +38,7 @@ const ALIAS = Dict(
     "--paleta" => :paleta, "-p" => :paleta,
     "--ejes" => :ejes,     "-e" => :ejes,
     "--grosor" => :grosor, "-g" => :grosor,
+    "--label" => :label,   "-l" => :label,
     "--out" => :out,       "-o" => :out,
 )
 
@@ -61,6 +62,7 @@ function graficar_curva_unica_semilla(
         id_paleta::Int = 1,
         con_ejes::Bool = true,
         grosor::Real = 3.0,
+        con_label::Bool = true,
         archivo_salida::String = ""
     )
     t0 = time()
@@ -86,6 +88,7 @@ function graficar_curva_unica_semilla(
         "Color"        => "[$id_valido] $nombre_color ($color_elegido)",
         "Grosor"       => grosor,
         "Ejes"         => con_ejes ? "Sí" : "No",
+        "Etiqueta"     => con_label ? "Sí" : "No",
         "Fuente"       => FUENTE,
     )
 
@@ -106,18 +109,23 @@ function graficar_curva_unica_semilla(
 
     marcar_origen!(p; con_ejes = con_ejes, markersize = 4)
 
-    # --- Etiqueta de la semilla (siempre visible) ---
-    min_x, max_x = minimum(xs), maximum(xs)
-    min_y, max_y = minimum(ys), maximum(ys)
+    # --- Etiqueta de la semilla (opcional; se oculta con --label false) ---
+    # Se usa "S0" en texto plano en vez del subíndice Unicode "S₀" porque la
+    # fuente integrada de GR no resuelve bien los subíndices y mostraba un
+    # símbolo extraño tras la "S".
+    if con_label
+        min_x, max_x = minimum(xs), maximum(xs)
+        min_y, max_y = minimum(ys), maximum(ys)
 
-    mid_x = (min_x + max_x) / 2.0
-    dy = max_y - min_y
-    dy = dy == 0 ? 1.0 : dy
+        mid_x = (min_x + max_x) / 2.0
+        dy = max_y - min_y
+        dy = dy == 0 ? 1.0 : dy
 
-    # Margen vertical extra para el texto inferior
-    ylims!(p, min_y - 0.12 * dy, max_y + 0.05 * dy)
-    annotate!(p, mid_x, min_y - 0.06 * dy,
-              text("Semilla S₀: $(uppercase(seed))", font(18, FUENTE, :black)))
+        # Margen vertical extra para el texto inferior
+        ylims!(p, min_y - 0.12 * dy, max_y + 0.05 * dy)
+        annotate!(p, mid_x, min_y - 0.06 * dy,
+                  text("Semilla S0: $(uppercase(seed))", font(18, FUENTE, :black)))
+    end
 
     savefig(p, archivo_salida)
 
@@ -140,6 +148,7 @@ function ayuda()
             ("-p, --paleta <int>",   "ID de color, 1 a 8 [defecto: 1]"),
             ("-e, --ejes <bool>",    "Mostrar ejes y cuadrícula: true/false [defecto: true]"),
             ("-g, --grosor <float>", "Grosor de la línea [defecto: 3.0]"),
+            ("-l, --label <bool>",   "Mostrar la etiqueta de la semilla en la figura: true/false [defecto: true]"),
             ("-o, --out <ruta>",     "Archivo de salida [defecto: assets/seed-curves/...]"),
             ("-h, --help",           "Muestra esta ayuda"),
         ],
@@ -147,7 +156,7 @@ function ayuda()
         ejemplos = [
             "julia --project=. scripts/seed_dragon_curve.jl",
             "julia --project=. scripts/seed_dragon_curve.jl -s UUDD -i 6 -p 4 -e true -g 3.5",
-            "julia --project=. scripts/seed_dragon_curve.jl --seed UDU --iter 7 --paleta 2 --ejes false",
+            "julia --project=. scripts/seed_dragon_curve.jl --seed UDU --iter 7 --paleta 2 --ejes false --label false",
             "julia --project=. scripts/seed_dragon_curve.jl UDU 7 2 false   # posicional",
         ],
     )
@@ -165,6 +174,7 @@ function main()
 
     seed, iter, id_paleta, con_ejes, grosor, salida =
         "UUDD", 6, 1, true, 3.0, ""
+    con_label = true
 
     banner("Curva del dragón por semilla")
 
@@ -186,6 +196,7 @@ function main()
 
         con_ejes = leer_si_no("¿Mostrar ejes y cuadrícula?")
         grosor = a_real(leer_texto("Grosor de la línea", string(grosor)), "grosor")
+        con_label = leer_si_no("¿Mostrar la etiqueta de la semilla en la figura?")
 
     elseif any(a -> startswith(a, "-"), ARGS)
         # MODO BANDERAS
@@ -195,15 +206,17 @@ function main()
         haskey(v, :paleta) && (id_paleta = a_entero(v[:paleta], "--paleta"))
         haskey(v, :ejes)   && (con_ejes = parsear_bool(v[:ejes]))
         haskey(v, :grosor) && (grosor = a_real(v[:grosor], "--grosor"))
+        haskey(v, :label)  && (con_label = parsear_bool(v[:label]))
         haskey(v, :out)    && (salida = v[:out])
 
     else
-        # MODO POSICIONAL: <semilla> <iteraciones> [paleta] [ejes] [grosor]
+        # MODO POSICIONAL: <semilla> <iteraciones> [paleta] [ejes] [grosor] [label]
         length(ARGS) >= 1 && (seed = ARGS[1])
         length(ARGS) >= 2 && (iter = a_entero(ARGS[2], "iteraciones"))
         length(ARGS) >= 3 && (id_paleta = a_entero(ARGS[3], "paleta"))
         length(ARGS) >= 4 && (con_ejes = parsear_bool(ARGS[4]))
         length(ARGS) >= 5 && (grosor = a_real(ARGS[5], "grosor"))
+        length(ARGS) >= 6 && (con_label = parsear_bool(ARGS[6]))
     end
 
     # --- Validaciones ---
@@ -216,6 +229,7 @@ function main()
         id_paleta = id_paleta,
         con_ejes = con_ejes,
         grosor = grosor,
+        con_label = con_label,
         archivo_salida = salida
     )
 end
