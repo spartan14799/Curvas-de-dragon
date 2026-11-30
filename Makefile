@@ -59,6 +59,10 @@ four-dragons: ## Teselado con 4 dragones (scripts/four_dragons.jl)
 four-dragons-seed: ## Teselado con 4 dragones por semilla + diagnóstico (scripts/four_dragons_seed.jl)
 	$(RUN) scripts/four_dragons_seed.jl $(ARGS)
 
+.PHONY: folding-product
+folding-product: ## Producto de plegado S₁*…*Sₙ de curvas distintas + teselado (scripts/folding_product.jl)
+	$(RUN) scripts/folding_product.jl $(ARGS)
+
 # ------------------------------------------------------------------------------
 # Galería: regenera las imágenes de ejemplo que muestra el README
 # ------------------------------------------------------------------------------
@@ -67,14 +71,20 @@ four-dragons-seed: ## Teselado con 4 dragones por semilla + diagnóstico (script
 galeria: ## Regenera las imágenes de ejemplo del README
 	$(RUN) scripts/dragon_curve.jl -i 12 -p 1
 	$(RUN) scripts/four_dragons.jl -i 8 -e false -p 7
-	$(RUN) scripts/seed_dragon_curve.jl -s UUDD -i 6 -p 1
+	$(RUN) scripts/seed_dragon_curve.jl -s UDDDU -i 8 -p 8
 	$(RUN) scripts/seed_dragon_curve.jl -s UDU -i 7 -p 4
 	$(RUN) scripts/seed_dragon_curve.jl -s D -i 10 -p 6
-	$(RUN) scripts/seed_dragon_curve.jl -s DDU -i 6 -p 7
+	$(RUN) scripts/seed_dragon_curve.jl -s DUDDU -i 7 -p 7
 	$(RUN) scripts/four_dragons_seed.jl -s D -i 6
 	$(RUN) scripts/four_dragons_seed.jl -s DD -i 4 -x true
 	$(RUN) scripts/four_dragons_seed.jl -s DD -i 4 -k true
 	$(RUN) scripts/four_dragons_seed.jl -s DD -i 4 -k true -x true
+	$(RUN) scripts/folding_product.jl -c "DUUD^3" -p 7 -o assets/folding-product/potencia_DUUD3.png
+	$(RUN) scripts/folding_product.jl -c "DUUD^3" -t true -p 7 -o assets/folding-product/potencia_DUUD3_teselado.png
+	$(RUN) scripts/folding_product.jl -c "DUUD^3, DUDDU" -p 4 -o assets/folding-product/producto_DUUD3_x_DUDDU.png
+	$(RUN) scripts/folding_product.jl -c "DUUD^3, DUDDU" -t true -p 7 -o assets/folding-product/producto_DUUD3_x_DUDDU_teselado.png
+	$(RUN) scripts/folding_product.jl -c "DDUDDUDU" -t true -p 7 -o assets/folding-product/teselado_DDUDDUDU.png
+	$(RUN) scripts/folding_product.jl -c "DDUDDUDU^3" -t true -p 7 -o assets/folding-product/teselado_DDUDDUDU3.png
 
 # ------------------------------------------------------------------------------
 # Ayuda (autogenerada a partir de los comentarios `## ...`)
@@ -97,7 +107,7 @@ help: ## Muestra esta ayuda (targets + cómo pasar banderas)
 	@echo "  make <target> ARGS=\"--help\"   solo las de ese script (p. ej. make seed ARGS=\"--help\")"
 
 # Lista de scripts, para los targets que recorren todos.
-SCRIPTS := dragon_curve folding_dragon_curve seed_dragon_curve four_dragons four_dragons_seed
+SCRIPTS := dragon_curve folding_dragon_curve seed_dragon_curve four_dragons four_dragons_seed folding_product
 
 .PHONY: flags
 flags: ## Muestra TODAS las banderas: vuelca el --help real de cada script

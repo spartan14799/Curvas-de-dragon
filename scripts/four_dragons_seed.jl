@@ -3,9 +3,12 @@
 # ==============================================================================
 # Genera 4 copias de un dragón rotadas por 1, i, -1, -i alrededor del origen
 # (como four_dragons.jl), pero la curva base se construye desde una SEMILLA
-# arbitraria en {D, U}:
-#   Método 1 (Recurrencia directa):  S_{n+1} = S_n · S₁ · S̄_n^R
-#   Método 2 (Producto de plegado):  intercala S_n y S̄_n^R con cada letra de S₁
+# arbitraria en {D, U} por la definición de RECURRENCIA DIRECTA:
+#
+#   S_{n+1} = S_n · S₀ · S̄_n^R
+#
+# donde S̄_n^R es la «opuesta inversa» de S_n (se lee al revés e intercambia
+# D ↔ U). El producto de plegado de Dekking vive en scripts/folding_product.jl.
 #
 # El motor (palabras, rotaciones, conteo de vértices/aristas) vive en el paquete
 # DragonCurve (src/Engine.jl); aquí queda la CLI, el ploteo y la presentación
@@ -18,7 +21,7 @@
 # Uso:     julia --project=. scripts/four_dragons_seed.jl [OPCIONES]
 # Ayuda:   julia --project=. scripts/four_dragons_seed.jl --help
 # Salida:  assets/four-dragons-seed/
-#          mosaico_4dragones_seed_<SEMILLA>_i<iter>_m<metodo>[_heatmap|_p<paleta>][_colisiones][_sinejes].png
+#          mosaico_4dragones_seed_<SEMILLA>_i<iter>[_heatmap|_p<paleta>][_colisiones][_sinejes].png
 # ==============================================================================
 
 using Plots
@@ -37,7 +40,6 @@ gr()
 const ALIAS = Dict(
     "--seed" => :seed,         "-s" => :seed,
     "--iter" => :iter,         "-i" => :iter,
-    "--metodo" => :metodo,     "-m" => :metodo,
     "--colisiones" => :colisiones, "-x" => :colisiones,
     "--heatmap" => :heatmap,   "-k" => :heatmap,
     "--paleta" => :paleta,     "-p" => :paleta,
@@ -149,14 +151,14 @@ end
 # CONSTRUCCIÓN DEL NOMBRE DE SALIDA
 # ==============================================================================
 # Patrón corto + sufijos:
-#   mosaico_4dragones_seed_<SEMILLA>_i<iter>_m<metodo>[_heatmap|_p<paleta>][_colisiones][_sinejes].png
+#   mosaico_4dragones_seed_<SEMILLA>_i<iter>[_heatmap|_p<paleta>][_colisiones][_sinejes].png
 # Con heatmap activo el segmento de paleta se sustituye por "_heatmap".
 
-function nombre_salida(seed, iteraciones, metodo, id_paleta, con_ejes, colisiones, heatmap)
+function nombre_salida(seed, iteraciones, id_paleta, con_ejes, colisiones, heatmap)
     color_seg = heatmap ? "heatmap" : "p$(id_paleta)"
     sufijo_col = colisiones ? "_colisiones" : ""
     sufijo_ejes = con_ejes ? "" : "_sinejes"
-    return "mosaico_4dragones_seed_$(uppercase(seed))_i$(iteraciones)_m$(metodo)_$(color_seg)$(sufijo_col)$(sufijo_ejes).png"
+    return "mosaico_4dragones_seed_$(uppercase(seed))_i$(iteraciones)_$(color_seg)$(sufijo_col)$(sufijo_ejes).png"
 end
 
 # ==============================================================================
@@ -164,12 +166,13 @@ end
 # ==============================================================================
 
 """
-    graficar_4_dragones_seed(seed, iteraciones; metodo=1, id_paleta=1,
+    graficar_4_dragones_seed(seed, iteraciones; id_paleta=1,
         con_ejes=true, grosor=5.0, colisiones=false, heatmap=false,
         archivo_salida="")
 
-Genera el mosaico de 4 dragones (1, i, -1, -i) a partir de la semilla dada y lo
-guarda como PNG. Devuelve la ruta del archivo.
+Genera el mosaico de 4 dragones (1, i, -1, -i) a partir de la semilla dada
+(recurrencia directa `S_{n+1} = S_n · S₀ · S̄_n^R`) y lo guarda como PNG.
+Devuelve la ruta del archivo.
 
 - `heatmap=true` colorea por nº de pasadas y anula la paleta.
 - `colisiones=true` marca vértices/aristas repetidos.
@@ -177,7 +180,6 @@ guarda como PNG. Devuelve la ruta del archivo.
 function graficar_4_dragones_seed(
         seed::AbstractString,
         iteraciones::Int;
-        metodo::Int = 1,
         id_paleta::Int = 1,
         con_ejes::Bool = true,
         grosor::Real = 5.0,
@@ -192,20 +194,18 @@ function graficar_4_dragones_seed(
         msg_aviso("La paleta $id_paleta no existe; se usa la paleta $id_valido.")
     nombre_paleta, colores_elegidos = MOSAICO[id_valido]
 
-    nombre_metodo = metodo == 1 ? "Recurrencia directa" : "Producto de plegado"
-
     if isempty(archivo_salida)
         archivo_salida = ruta_assets("four-dragons-seed",
-            nombre_salida(seed, iteraciones, metodo, id_valido, con_ejes, colisiones, heatmap))
+            nombre_salida(seed, iteraciones, id_valido, con_ejes, colisiones, heatmap))
     else
         mkpath(dirname(abspath(archivo_salida)))
     end
 
     seccion("Parámetros")
     parametros(
-        "Semilla (S₁)" => uppercase(seed),
+        "Definición"   => "Recurrencia directa: S_{n+1} = S_n · S₀ · S̄_n^R",
+        "Semilla (S₀)" => uppercase(seed),
         "Iteraciones"  => iteraciones,
-        "Método"       => "[$metodo] $nombre_metodo",
         "Paleta"       => heatmap ? "(anulada por heatmap)" : "[$id_valido] $nombre_paleta",
         "Colisiones"   => colisiones ? "Sí" : "No",
         "Heatmap"      => heatmap ? "Sí" : "No",
@@ -215,7 +215,7 @@ function graficar_4_dragones_seed(
 
     seccion("Generación")
     paso(1, 3, "Generando la palabra del dragón (semilla $(uppercase(seed)))")
-    word, pts_base, dragones = generar_dragones(seed, iteraciones; metodo = metodo)
+    word, pts_base, dragones = generar_dragones(seed, iteraciones; metodo = 1)
     msg_info("Longitud de la palabra: $(length(word)) giros")
     msg_info("Palabra: $(resumen_palabra(word))")
 
@@ -257,12 +257,11 @@ end
 function ayuda()
     mostrar_ayuda(
         titulo = "Teselado del plano: 4 dragones por semilla",
-        descripcion = "4 dragones (1, i, -1, -i) desde una semilla en {D, U}, con diagnóstico de teselado",
+        descripcion = "4 dragones (1, i, -1, -i) desde una semilla en {D, U} por recurrencia directa, con diagnóstico de teselado",
         uso = "julia --project=. scripts/four_dragons_seed.jl [OPCIONES]",
         opciones = [
-            ("-s, --seed <palabra>",   "Semilla inicial en {D, U} (ej: D, UUDD, UDU) [defecto: D]"),
+            ("-s, --seed <palabra>",   "Semilla inicial S₀ en {D, U} (ej: D, UUDD, UDU) [defecto: D]"),
             ("-i, --iter <int>",       "Número de iteraciones [defecto: 6]"),
-            ("-m, --metodo <int>",     "Definición: 1 (directa) o 2 (plegado) [defecto: 1]"),
             ("-x, --colisiones <bool>", "Marcar colisiones/autointersecciones: true/false [defecto: false]"),
             ("-k, --heatmap <bool>",   "Colorear por nº de pasadas; anula --paleta: true/false [defecto: false]"),
             ("-p, --paleta <int>",     "ID de paleta, 1 a 7 (ignorada con --heatmap) [defecto: 1]"),
@@ -274,11 +273,11 @@ function ayuda()
         catalogos = ["Paletas de color" => lineas_paletas()],
         ejemplos = [
             "julia --project=. scripts/four_dragons_seed.jl",
-            "julia --project=. scripts/four_dragons_seed.jl -s D -i 6 -m 1 -p 7",
-            "julia --project=. scripts/four_dragons_seed.jl -s UUDD -i 6 -m 2 -x true",
+            "julia --project=. scripts/four_dragons_seed.jl -s D -i 6 -p 7",
+            "julia --project=. scripts/four_dragons_seed.jl -s UUDD -i 6 -x true",
             "julia --project=. scripts/four_dragons_seed.jl -s UDU -i 7 -k true",
-            "# posicional: <semilla> [iter] [metodo] [paleta] [ejes] [grosor] [colisiones] [heatmap]",
-            "julia --project=. scripts/four_dragons_seed.jl DD 4 1 7 true 5.0 true false",
+            "# posicional: <semilla> [iter] [paleta] [ejes] [grosor] [colisiones] [heatmap]",
+            "julia --project=. scripts/four_dragons_seed.jl DD 4 7 true 5.0 true false",
         ],
     )
 end
@@ -293,7 +292,7 @@ function main()
         return
     end
 
-    seed, iter, metodo, id_paleta = "D", 6, 1, 1
+    seed, iter, id_paleta = "D", 6, 1
     colisiones, heatmap, con_ejes, grosor, salida = false, false, true, 5.0, ""
 
     banner("Teselado del plano: 4 dragones por semilla")
@@ -302,14 +301,12 @@ function main()
         # MODO INTERACTIVO
         msg_info("Modo interactivo (usa --help para ver las opciones por terminal)")
         println()
-        seed = leer_texto("Semilla en {D, U} (ej: D, UUDD, UDU)", seed)
+        seed = leer_texto("Semilla S₀ en {D, U} (ej: D, UUDD, UDU)", seed)
         iter = a_entero(leer_texto("Número de iteraciones", string(iter)), "iteraciones")
 
         seccion("Definición formal de la curva")
-        println("  ", linea_catalogo(1, "Recurrencia directa:  S_{n+1} = S_n · S₁ · S̄_n^R", String[]))
-        println("  ", linea_catalogo(2, "Producto de plegado:  intercala S_n y S̄_n^R con cada letra de S₁", String[]))
+        println("  ", linea_catalogo(1, "Recurrencia directa:  S_{n+1} = S_n · S₀ · S̄_n^R", String[]))
         println()
-        metodo = a_entero(leer_texto("Método (1/2)", string(metodo)), "método")
 
         colisiones = leer_si_no("¿Marcar colisiones / autointersecciones?"; defecto = false)
         heatmap = leer_si_no("¿Colorear por nº de pasadas (heatmap)? Anula la paleta"; defecto = false)
@@ -332,7 +329,6 @@ function main()
         v = parsear_banderas(ARGS, ALIAS)
         haskey(v, :seed)       && (seed = v[:seed])
         haskey(v, :iter)       && (iter = a_entero(v[:iter], "--iter"))
-        haskey(v, :metodo)     && (metodo = a_entero(v[:metodo], "--metodo"))
         haskey(v, :colisiones) && (colisiones = parsear_bool(v[:colisiones]))
         haskey(v, :heatmap)    && (heatmap = parsear_bool(v[:heatmap]))
         haskey(v, :paleta)     && (id_paleta = a_entero(v[:paleta], "--paleta"))
@@ -341,22 +337,20 @@ function main()
         haskey(v, :out)        && (salida = v[:out])
 
     else
-        # MODO POSICIONAL: <semilla> [iter] [metodo] [paleta] [ejes] [grosor] [colisiones] [heatmap]
+        # MODO POSICIONAL: <semilla> [iter] [paleta] [ejes] [grosor] [colisiones] [heatmap]
         length(ARGS) >= 1 && (seed = ARGS[1])
         length(ARGS) >= 2 && (iter = a_entero(ARGS[2], "iteraciones"))
-        length(ARGS) >= 3 && (metodo = a_entero(ARGS[3], "método"))
-        length(ARGS) >= 4 && (id_paleta = a_entero(ARGS[4], "paleta"))
-        length(ARGS) >= 5 && (con_ejes = parsear_bool(ARGS[5]))
-        length(ARGS) >= 6 && (grosor = a_real(ARGS[6], "grosor"))
-        length(ARGS) >= 7 && (colisiones = parsear_bool(ARGS[7]))
-        length(ARGS) >= 8 && (heatmap = parsear_bool(ARGS[8]))
+        length(ARGS) >= 3 && (id_paleta = a_entero(ARGS[3], "paleta"))
+        length(ARGS) >= 4 && (con_ejes = parsear_bool(ARGS[4]))
+        length(ARGS) >= 5 && (grosor = a_real(ARGS[5], "grosor"))
+        length(ARGS) >= 6 && (colisiones = parsear_bool(ARGS[6]))
+        length(ARGS) >= 7 && (heatmap = parsear_bool(ARGS[7]))
     end
 
     # --- Validaciones ---
     (isempty(seed) || !all(c -> c in ('D', 'U'), uppercase(seed))) &&
         salir_con_error("La semilla debe ser una palabra no vacía formada solo por D y U (recibido: '$seed').")
     iter < 1 && salir_con_error("Las iteraciones deben ser ≥ 1.")
-    metodo in (1, 2) || salir_con_error("El método debe ser 1 (directa) o 2 (plegado).")
 
     # Heatmap anula la paleta (aviso si se pasó -p explícitamente junto con -k).
     if heatmap && any(a -> a in ("-p", "--paleta"), ARGS)
@@ -365,7 +359,6 @@ function main()
 
     graficar_4_dragones_seed(
         seed, iter;
-        metodo = metodo,
         id_paleta = id_paleta,
         con_ejes = con_ejes,
         grosor = grosor,
