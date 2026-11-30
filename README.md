@@ -241,74 +241,6 @@ julia --project=. scripts/folding_product.jl -c "DUUD^3, DUDDU" -t true -p 7
 julia --project=. scripts/folding_product.jl "D,UDU" true 7 true 4.0 true
 ```
 
-#### Visualización del producto doblado
-
-Una **potencia de plegado** toma una sola curva y la multiplica por sí misma. Por
-ejemplo `DUUD³ = DUUD * DUUD * DUUD` produce una curva autosemejante en forma de
-cruz; al rotarla por `1, i, −1, −i` las 4 copias encajan alrededor del origen y
-cubren el plano:
-
-<div align="center">
-  <table>
-    <tr>
-      <td align="center">
-        <img src="assets/folding-product/potencia_DUUD3.png" width="320" alt="Curva DUUD al cubo"><br>
-        <b>Potencia <code>DUUD³</code></b><br>
-        <sub><code>folding_product.jl -c "DUUD^3" -p 7</code></sub>
-      </td>
-      <td align="center">
-        <img src="assets/folding-product/potencia_DUUD3_teselado.png" width="320" alt="Teselado de DUUD al cubo"><br>
-        <b>4 copias de <code>DUUD³</code></b><br>
-        <sub><code>folding_product.jl -c "DUUD^3" -t true -p 7</code></sub>
-      </td>
-    </tr>
-  </table>
-</div>
-
-El **producto entre curvas distintas** combina dos semillas diferentes. Por
-ejemplo `DUUD³ * DUDDU` intercala la potencia anterior con la curva `DUDDU`,
-dando una figura mucho más ramificada; sus 4 copias rotadas despliegan el patrón
-sobre los cuatro cuadrantes:
-
-<div align="center">
-  <table>
-    <tr>
-      <td align="center">
-        <img src="assets/folding-product/producto_DUUD3_x_DUDDU.png" width="320" alt="Curva del producto DUUD cubo por DUDDU"><br>
-        <b>Producto <code>DUUD³ * DUDDU</code></b><br>
-        <sub><code>folding_product.jl -c "DUUD^3, DUDDU" -p 4</code></sub>
-      </td>
-      <td align="center">
-        <img src="assets/folding-product/producto_DUUD3_x_DUDDU_teselado.png" width="320" alt="Teselado del producto DUUD cubo por DUDDU"><br>
-        <b>4 copias de <code>DUUD³ * DUDDU</code></b><br>
-        <sub><code>folding_product.jl -c "DUUD^3, DUDDU" -t true -p 7</code></sub>
-      </td>
-    </tr>
-  </table>
-</div>
-
-Una **semilla que tesela** lo sigue haciendo al elevarla a una potencia de
-plegado. Con `S = DDUDDUDU`, las 4 copias de `S` encajan en un bloque compacto
-alrededor del origen, y las de `S³ = S * S * S` llenan densamente un rombo
-completo sin dejar huecos:
-
-<div align="center">
-  <table>
-    <tr>
-      <td align="center">
-        <img src="assets/folding-product/teselado_DDUDDUDU.png" width="320" alt="Teselado de la semilla DDUDDUDU"><br>
-        <b>4 copias de <code>S = DDUDDUDU</code></b><br>
-        <sub><code>folding_product.jl -c "DDUDDUDU" -t true -p 7</code></sub>
-      </td>
-      <td align="center">
-        <img src="assets/folding-product/teselado_DDUDDUDU3.png" width="320" alt="Teselado de la potencia DDUDDUDU al cubo"><br>
-        <b>4 copias de <code>S³</code></b><br>
-        <sub><code>folding_product.jl -c "DDUDDUDU^3" -t true -p 7</code></sub>
-      </td>
-    </tr>
-  </table>
-</div>
-
 ### `four_dragons.jl` — teselado del plano
 
 Dibuja el dragón clásico rotado por `1, i, −1, −i` (4 dragones). Sin argumentos
@@ -478,6 +410,74 @@ son imágenes PNG**, que se guardan en `assets/`.
     </td>
   </tr>
 </table>
+
+### Producto de plegado de Dekking
+
+Una **potencia de plegado** toma una sola curva y la multiplica por sí misma. Por
+ejemplo `DUUD³ = DUUD * DUUD * DUUD` produce una curva autosemejante en forma de
+cruz; al rotarla por `1, i, −1, −i` las 4 copias encajan alrededor del origen y
+cubren el plano:
+
+<div align="center">
+  <table>
+    <tr>
+      <td align="center">
+        <img src="assets/folding-product/potencia_DUUD3.png" width="320" alt="Curva DUUD al cubo"><br>
+        <b>Potencia <code>DUUD³</code></b><br>
+        <sub><code>folding_product.jl -c "DUUD^3" -p 7</code></sub>
+      </td>
+      <td align="center">
+        <img src="assets/folding-product/potencia_DUUD3_teselado.png" width="320" alt="Teselado de DUUD al cubo"><br>
+        <b>4 copias de <code>DUUD³</code></b><br>
+        <sub><code>folding_product.jl -c "DUUD^3" -t true -p 7</code></sub>
+      </td>
+    </tr>
+  </table>
+</div>
+
+El **producto entre curvas distintas** combina dos semillas diferentes. Por
+ejemplo `DUUD³ * DUDDU` intercala la potencia anterior con la curva `DUDDU`,
+dando una figura mucho más ramificada; sus 4 copias rotadas despliegan el patrón
+sobre los cuatro cuadrantes:
+
+<div align="center">
+  <table>
+    <tr>
+      <td align="center">
+        <img src="assets/folding-product/producto_DUUD3_x_DUDDU.png" width="320" alt="Curva del producto DUUD cubo por DUDDU"><br>
+        <b>Producto <code>DUUD³ * DUDDU</code></b><br>
+        <sub><code>folding_product.jl -c "DUUD^3, DUDDU" -p 4</code></sub>
+      </td>
+      <td align="center">
+        <img src="assets/folding-product/producto_DUUD3_x_DUDDU_teselado.png" width="320" alt="Teselado del producto DUUD cubo por DUDDU"><br>
+        <b>4 copias de <code>DUUD³ * DUDDU</code></b><br>
+        <sub><code>folding_product.jl -c "DUUD^3, DUDDU" -t true -p 7</code></sub>
+      </td>
+    </tr>
+  </table>
+</div>
+
+Una **semilla que tesela** lo sigue haciendo al elevarla a una potencia de
+plegado. Con `S = DDUDDUDU`, las 4 copias de `S` encajan en un bloque compacto
+alrededor del origen, y las de `S³ = S * S * S` llenan densamente un rombo
+completo sin dejar huecos:
+
+<div align="center">
+  <table>
+    <tr>
+      <td align="center">
+        <img src="assets/folding-product/teselado_DDUDDUDU.png" width="320" alt="Teselado de la semilla DDUDDUDU"><br>
+        <b>4 copias de <code>S = DDUDDUDU</code></b><br>
+        <sub><code>folding_product.jl -c "DDUDDUDU" -t true -p 7</code></sub>
+      </td>
+      <td align="center">
+        <img src="assets/folding-product/teselado_DDUDDUDU3.png" width="320" alt="Teselado de la potencia DDUDDUDU al cubo"><br>
+        <b>4 copias de <code>S³</code></b><br>
+        <sub><code>folding_product.jl -c "DDUDDUDU^3" -t true -p 7</code></sub>
+      </td>
+    </tr>
+  </table>
+</div>
 
 ## Estándar de terminal
 
