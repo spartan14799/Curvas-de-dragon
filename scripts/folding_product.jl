@@ -46,6 +46,7 @@ const ALIAS = Dict(
     "--paleta" => :paleta,         "-p" => :paleta,
     "--ejes" => :ejes,             "-e" => :ejes,
     "--grosor" => :grosor,         "-g" => :grosor,
+    "--label" => :label,           "-l" => :label,
     "--out" => :out,               "-o" => :out,
 )
 
@@ -176,6 +177,7 @@ function graficar_producto(
         con_ejes::Bool = true,
         grosor::Real = 4.0,
         colisiones::Bool = false,
+        con_label::Bool = true,
         archivo_salida::String = ""
     )
     t0 = time()
@@ -204,6 +206,7 @@ function graficar_producto(
         (teselado ? "Paleta" : "Color") => "[$id_valido] $nombre_paleta",
         "Colisiones"  => teselado ? (colisiones ? "Sí" : "No") : "(solo en teselado)",
         "Ejes"        => con_ejes ? "Sí" : "No",
+        "Etiqueta"    => teselado ? "(solo en curva única)" : (con_label ? "Sí" : "No"),
         "Grosor"      => grosor,
     )
 
@@ -245,15 +248,17 @@ function graficar_producto(
         plot!(p, xs, ys; color = color_elegido, linewidth = grosor)
         marcar_origen!(p; con_ejes = con_ejes, markersize = 4)
 
-        # Etiqueta del producto bajo la figura.
-        min_x, max_x = minimum(xs), maximum(xs)
-        min_y, max_y = minimum(ys), maximum(ys)
-        mid_x = (min_x + max_x) / 2.0
-        dy = max_y - min_y
-        dy = dy == 0 ? 1.0 : dy
-        ylims!(p, min_y - 0.12 * dy, max_y + 0.05 * dy)
-        annotate!(p, mid_x, min_y - 0.06 * dy,
-                  text(etiqueta_factores(factores), font(16, FUENTE, :black)))
+        # Etiqueta del producto bajo la figura (opcional; se oculta con --label false).
+        if con_label
+            min_x, max_x = minimum(xs), maximum(xs)
+            min_y, max_y = minimum(ys), maximum(ys)
+            mid_x = (min_x + max_x) / 2.0
+            dy = max_y - min_y
+            dy = dy == 0 ? 1.0 : dy
+            ylims!(p, min_y - 0.12 * dy, max_y + 0.05 * dy)
+            annotate!(p, mid_x, min_y - 0.06 * dy,
+                      text(etiqueta_factores(factores), font(16, FUENTE, :black)))
+        end
     end
 
     paso(3, 3, "Guardando la imagen")
@@ -279,6 +284,7 @@ function ayuda()
             ("-p, --paleta <int>",    "Color (curva) 1-8 o paleta (teselado) 1-7 [defecto: 1]"),
             ("-e, --ejes <bool>",     "Mostrar ejes y cuadrícula: true/false [defecto: true]"),
             ("-g, --grosor <float>",  "Grosor de la línea [defecto: 4.0]"),
+            ("-l, --label <bool>",    "Mostrar la etiqueta del producto (solo curva única): true/false [defecto: true]"),
             ("-o, --out <ruta>",      "Archivo de salida [defecto: assets/folding-product/...]"),
             ("-h, --help",            "Muestra esta ayuda"),
         ],
@@ -290,6 +296,7 @@ function ayuda()
             "julia --project=. scripts/folding_product.jl",
             "julia --project=. scripts/folding_product.jl -c \"D, UUDD, UDU\"",
             "julia --project=. scripts/folding_product.jl -c \"D^3, UUDD\" -p 4",
+            "julia --project=. scripts/folding_product.jl -c \"D^3, UUDD\" -p 4 -l false",
             "julia --project=. scripts/folding_product.jl -c \"D, UUDD\" -t true -x true -p 7",
             "# posicional: <curvas> [teselado] [paleta] [ejes] [grosor] [colisiones]",
             "julia --project=. scripts/folding_product.jl \"D,UDU\" true 7 true 4.0 true",
@@ -310,6 +317,7 @@ function main()
     curvas_texto = "D, UUDD"
     teselado, colisiones, id_paleta, con_ejes, grosor, salida =
         false, false, 1, true, 4.0, ""
+    con_label = true
 
     banner("Producto de plegado de Dekking")
 
@@ -335,6 +343,7 @@ function main()
             foreach(l -> println("  ", l), lineas_solidas())
             println()
             id_paleta = a_entero(leer_texto("Color (1-8)", string(id_paleta)), "color")
+            con_label = leer_si_no("¿Mostrar la etiqueta del producto en la figura?")
         end
 
         con_ejes = leer_si_no("¿Mostrar ejes y cuadrícula?")
@@ -349,16 +358,18 @@ function main()
         haskey(v, :paleta)     && (id_paleta = a_entero(v[:paleta], "--paleta"))
         haskey(v, :ejes)       && (con_ejes = parsear_bool(v[:ejes]))
         haskey(v, :grosor)     && (grosor = a_real(v[:grosor], "--grosor"))
+        haskey(v, :label)      && (con_label = parsear_bool(v[:label]))
         haskey(v, :out)        && (salida = v[:out])
 
     else
-        # MODO POSICIONAL: <curvas> [teselado] [paleta] [ejes] [grosor] [colisiones]
+        # MODO POSICIONAL: <curvas> [teselado] [paleta] [ejes] [grosor] [colisiones] [label]
         length(ARGS) >= 1 && (curvas_texto = ARGS[1])
         length(ARGS) >= 2 && (teselado = parsear_bool(ARGS[2]))
         length(ARGS) >= 3 && (id_paleta = a_entero(ARGS[3], "paleta"))
         length(ARGS) >= 4 && (con_ejes = parsear_bool(ARGS[4]))
         length(ARGS) >= 5 && (grosor = a_real(ARGS[5], "grosor"))
         length(ARGS) >= 6 && (colisiones = parsear_bool(ARGS[6]))
+        length(ARGS) >= 7 && (con_label = parsear_bool(ARGS[7]))
     end
 
     # --- Validación de factores (devuelve [(curva, potencia), …]) ---
@@ -376,6 +387,7 @@ function main()
         con_ejes = con_ejes,
         grosor = grosor,
         colisiones = colisiones,
+        con_label = con_label,
         archivo_salida = salida
     )
 end

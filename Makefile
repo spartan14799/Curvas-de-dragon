@@ -71,17 +71,17 @@ folding-product: ## Producto de plegado S₁*…*Sₙ de curvas distintas + tese
 galeria: ## Regenera las imágenes de ejemplo del README
 	$(RUN) scripts/dragon_curve.jl -i 12 -p 1
 	$(RUN) scripts/four_dragons.jl -i 8 -e false -p 7
-	$(RUN) scripts/seed_dragon_curve.jl -s UDDDU -i 8 -p 8
-	$(RUN) scripts/seed_dragon_curve.jl -s UDU -i 7 -p 4
-	$(RUN) scripts/seed_dragon_curve.jl -s D -i 10 -p 6
-	$(RUN) scripts/seed_dragon_curve.jl -s DUDDU -i 7 -p 7
+	$(RUN) scripts/seed_dragon_curve.jl -s UDDDU -i 8 -p 8 -l false
+	$(RUN) scripts/seed_dragon_curve.jl -s UDU -i 7 -p 4 -l false
+	$(RUN) scripts/seed_dragon_curve.jl -s D -i 10 -p 6 -l false
+	$(RUN) scripts/seed_dragon_curve.jl -s DUDDU -i 7 -p 7 -l false
 	$(RUN) scripts/four_dragons_seed.jl -s D -i 6
 	$(RUN) scripts/four_dragons_seed.jl -s DD -i 4 -x true
 	$(RUN) scripts/four_dragons_seed.jl -s DD -i 4 -k true
 	$(RUN) scripts/four_dragons_seed.jl -s DD -i 4 -k true -x true
-	$(RUN) scripts/folding_product.jl -c "DUUD^3" -p 7 -o assets/folding-product/potencia_DUUD3.png
+	$(RUN) scripts/folding_product.jl -c "DUUD^3" -p 7 -l false -o assets/folding-product/potencia_DUUD3.png
 	$(RUN) scripts/folding_product.jl -c "DUUD^3" -t true -p 7 -o assets/folding-product/potencia_DUUD3_teselado.png
-	$(RUN) scripts/folding_product.jl -c "DUUD^3, DUDDU" -p 4 -o assets/folding-product/producto_DUUD3_x_DUDDU.png
+	$(RUN) scripts/folding_product.jl -c "DUUD^3, DUDDU" -p 4 -l false -o assets/folding-product/producto_DUUD3_x_DUDDU.png
 	$(RUN) scripts/folding_product.jl -c "DUUD^3, DUDDU" -t true -p 7 -o assets/folding-product/producto_DUUD3_x_DUDDU_teselado.png
 	$(RUN) scripts/folding_product.jl -c "DDUDDUDU" -t true -p 7 -o assets/folding-product/teselado_DDUDDUDU.png
 	$(RUN) scripts/folding_product.jl -c "DDUDDUDU^3" -t true -p 7 -o assets/folding-product/teselado_DDUDDUDU3.png
